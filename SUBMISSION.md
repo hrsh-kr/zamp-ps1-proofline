@@ -1,0 +1,37 @@
+# Submission: Proofline (Zamp case study, PS-1)
+
+- **Live, runnable process:** https://d3ny6p7ry6rxiu.cloudfront.net
+  (the login is sent separately; it covers the UI, the API and the live run stream)
+- **5-minute demo video:** _link to be added_
+- **Code and design:** https://github.com/hrsh-kr/zamp-ps1-proofline (private; access on request). Start with
+  [README.md](README.md), which links the problem definition and the architecture docs
+
+## What to try
+
+1. **Upload any invoice** (PDF, JPG or PNG, up to 10 MB) on the Invoices page and watch the run page:
+   every stage, both readers, and the decision with its reasons and one question for the right person.
+   No invoice to hand? Use **Try a sample** on the Invoices page: the demo files are built into the site
+   (and downloadable as a zip from the same menu).
+2. **Try the four signature cases** from **Try a sample**:
+   - `sig1_split_a`, `sig1_split_b`, `sig1_split_c` in that order (split billing: the third tips the PO over 100%)
+   - `sig2_two_pos` (asks which PO)
+   - `sig3_bank_change` (call-back hold)
+   - `sig4_rescan_duplicate` (a paid invoice re-sent as a scan)
+3. **Then open** Review (held invoices by owner), the PO ledger, the Scorecard (18 labelled demo cases)
+   and the Dashboard.
+4. **Mailbox** (simulated email intake): click **Import the demo mailbox** on the Mailbox page.
+   11 emails, 13 attachments: several senders per vendor, a lookalike
+   domain, a vendor's mailbox sending another vendor's invoice, two invoices in one PDF.
+
+The site keeps its state between visitors: an invoice that was already approved holds as a duplicate if
+it's uploaded again. That's the duplicate check working.
+
+## Known limits
+
+- The demo invoices and their labels are self-made: 18/18 is a smoke test, not an accuracy claim
+  (zero wrong approvals in 18 still allows up to about 15%).
+- The tax rules are simplified to India GST, and there's no real ERP or payment. Approval posts to an
+  internal ledger standing in for one. On scans, both trust signals lean on Textract.
+  More in the README, "Honest limits".
+- The mailbox is a CSV standing in for a mail connector; SPF/DKIM aren't checked, so the sender check is
+  risk-only. n8n and real IMAP intake are designed, not built.

@@ -1,0 +1,172 @@
+import { FileUp, Loader2 } from "lucide-react";
+import { useRef, useState, type DragEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+
+import { EmptyState, Page, PrimaryButton, Section } from "./components/Page";
+import { Pill } from "./components/Pill";
+import { uploadInvoice, usePolling, type RunSummary } from "./lib/api";
+import { OUTCOME, money, relativeTime, seconds, usd } from "./lib/format";
+import { SampleMenu } from "./samples";
+
+function useUpload() {
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      navigate(`/runs/${await uploadInvoice(file)}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, error, upload };
+}
+
+export function InvoicesPage() {
+  const runs = usePolling<RunSummary[]>("/runs", 4000);
+  const { busy, error, upload } = useUpload();
+  const input = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    void upload(e.dataTransfer.files[0]);
+  };
+
+  const list = runs.state === "ready" ? runs.data : [];
+
+  return (
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={onDrop}
+      className={dragging ? "outline-2 -outline-offset-8 outline-dashed outline-blue" : ""}
+    >
+      <Page
+        eyebrow="Accounts payable"
+        title="Invoices"
+        subtitle="Every invoice, the decision made on it, and the evidence behind that decision."
+        actions={
+          <>
+            <SampleMenu onPick={(f) => void upload(f)} disabled={busy} />
+            <input
+              ref={input}
+              type="file"
+              accept="application/pdf,image/jpeg,image/png"
+              className="hidden"
+              onChange={(e) => {
+                void upload(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            <PrimaryButton onClick={() => input.current?.click()} disabled={busy}>
+              {busy ? (
+                <span className="inline-flex items-center gap-2">
+                  <Loader2 className="size-4 animate-spin" aria-hidden /> Uploading…
+                </span>
+              ) : (
+                "Upload invoice"
+              )}
+            </PrimaryButton>
+          </>
+        }
+      >
+        {error && (
+          <div role="alert" className="mb-6 rounded-xl border border-rejected-edge bg-rejected px-4 py-3 text-sm text-rejected-ink">
+            Upload failed: {error}
+          </div>
+        )}
+
+        {runs.state === "error" && (
+          <div role="alert" className="mb-6 rounded-xl border border-held-edge bg-held px-4 py-3 text-sm text-held-ink">
+            Couldn't load invoices ({runs.error}). Is the engine running?
+          </div>
+        )}
+
+        {runs.state === "ready" && list.length === 0 ? (
+          <EmptyState
+            icon={FileUp}
+            title="No invoices yet"
+            body="Upload a PDF, or drop it anywhere on this page, and watch each check run live, ending in a decision you can trace back to the page."
+          />
+        ) : (
+          <RunsTable runs={list} loading={runs.state === "loading"} />
+        )}
+
+        <div className="mt-10">
+          <Section label="Decisions">
+            <div className="flex flex-wrap gap-2">
+              <Pill tone="approved">Approved: proven against vendor, PO, receipt and history</Pill>
+              <Pill tone="held">Held: one specific question for a person</Pill>
+              <Pill tone="rejected">Rejected: duplicate or blocked vendor</Pill>
+            </div>
+          </Section>
+        </div>
+      </Page>
+    </div>
+  );
+}
+
+function RunsTable({ runs, loading }: { runs: RunSummary[]; loading: boolean }) {
+  return (
+    <div className="overflow-hidden rounded-[var(--radius-card)] border border-line">
+      <table className="w-full text-left text-[14px]">
+        <thead className="bg-subtle">
+          <tr className="border-b border-line">
+            {["Invoice", "Vendor", "Total", "Decision", "Cost", "Time", "Received"].map((h, i) => (
+              <th key={h} className={`eyebrow px-4 py-2.5 font-normal ${i === 2 || i >= 4 ? "text-right" : ""}`}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {loading && (
+            <tr>
+              <td colSpan={7} className="px-4 py-6 text-center text-muted">
+                Loading invoices…
+              </td>
+            </tr>
+          )}
+          {runs.map((r) => (
+            <tr key={r.id} className="border-b border-line last:border-0 hover:bg-subtle">
+              <td className="px-4 py-3">
+                <Link to={`/runs/${r.id}`} className="font-medium text-ink hover:underline">
+                  {r.invoice_number ?? r.filename}
+                </Link>
+                {r.invoice_number && <div className="font-mono text-[11px] text-muted">{r.filename}</div>}
+              </td>
+              <td className="max-w-[220px] truncate px-4 py-3 text-text">{r.vendor_name ?? "—"}</td>
+              <td className="num px-4 py-3 text-right text-ink">{money(r.total, r.currency ?? "INR")}</td>
+              <td className="px-4 py-3">
+                {r.status === "running" ? (
+                  <Pill tone="blue">
+                    <Loader2 className="size-3 animate-spin" aria-hidden /> Running
+                  </Pill>
+                ) : r.outcome ? (
+                  <Pill tone={OUTCOME[r.outcome].tone}>{OUTCOME[r.outcome].label}</Pill>
+                ) : (
+                  "—"
+                )}
+              </td>
+              <td className="num px-4 py-3 text-right text-muted">{usd(r.cost_usd)}</td>
+              <td className="num whitespace-nowrap px-4 py-3 text-right text-muted">
+                {r.replay ? <span title="Cached read of this exact file; the original read time is on the run page">Replay</span> : seconds(r.latency_ms)}
+              </td>
+              <td className="px-4 py-3 text-right text-muted">{relativeTime(r.created_at)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

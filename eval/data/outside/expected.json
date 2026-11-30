@@ -1,0 +1,51 @@
+{
+  "phone_photo.jpg": {
+    "invoice_number": "DPL-INV-88213",
+    "invoice_date": "21/11/2026",
+    "po_number": "PO-1057",
+    "vendor_gstin": "29AADCD5527Q1Z1",
+    "subtotal": "70680.00",
+    "total": "83402.40",
+    "line_amounts": [
+      "46200.00",
+      "24480.00"
+    ]
+  },
+  "page_scan.png": {
+    "invoice_number": "SSF/2026/0412",
+    "invoice_date": "18/11/2026",
+    "po_number": "PO-1042",
+    "vendor_gstin": "06ABSFS7310K1ZQ",
+    "subtotal": "4925.00",
+    "total": "5811.50",
+    "line_amounts": [
+      "3200.00",
+      "575.00",
+      "1150.00"
+    ]
+  },
+  "plain_text_known_vendor.pdf": {
+    "invoice_number": "SSF/2026/0447",
+    "invoice_date": "29/11/2026",
+    "po_number": "PO-1071",
+    "vendor_gstin": "06ABSFS7310K1ZQ",
+    "subtotal": "3225.00",
+    "total": "3805.50",
+    "line_amounts": [
+      "2940.00",
+      "285.00"
+    ]
+  },
+  "two_page_invoice.pdf": {
+    "invoice_number": "KE/1230",
+    "invoice_date": "29/11/2026",
+    "po_number": "PO-1063",
+    "vendor_gstin": "33AJKPK2290F1ZD",
+    "subtotal": "98580.00",
+    "total": "116324.40",
+    "line_amounts": [
+      "73500.00",
+      "25080.00"
+    ]
+  }
+}

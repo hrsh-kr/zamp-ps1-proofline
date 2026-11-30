@@ -1,0 +1,49 @@
+# Production stack on the EC2 host. Images are built on the dev machine and loaded here.
+# AWS credentials come from the instance role (no keys on disk).
+name: proofline
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: proofline
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: proofline
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U proofline"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  engine:
+    image: proofline-engine:latest
+    env_file: .env
+    environment:
+      PROOFLINE_DATABASE_URL: postgresql+psycopg://proofline:${POSTGRES_PASSWORD}@db:5432/proofline
+    volumes:
+      - docdata:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    image: proofline-web:latest
+    env_file: .env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - engine
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  docdata:
+  caddy_data:

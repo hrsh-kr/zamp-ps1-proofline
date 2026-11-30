@@ -1,0 +1,21 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadInvoicesWithTheConfiguredModels",
+      "Effect": "Allow",
+      "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+      "Resource": [
+        "arn:aws:bedrock:us-east-1::foundation-model/qwen.qwen3-vl-235b-a22b",
+        "arn:aws:bedrock:*::foundation-model/amazon.nova-2-lite-v1:0",
+        "arn:aws:bedrock:us-east-1:*:inference-profile/us.amazon.nova-2-lite-v1:0"
+      ]
+    },
+    {
+      "Sid": "ReadInvoicesWithTextract",
+      "Effect": "Allow",
+      "Action": ["textract:AnalyzeExpense", "textract:AnalyzeDocument", "textract:DetectDocumentText"],
+      "Resource": "*"
+    }
+  ]
+}

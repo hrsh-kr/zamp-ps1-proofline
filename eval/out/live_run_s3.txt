@@ -1,0 +1,18 @@
+✓ inv_clean_igst.pdf           want approve got approve                                                  fields 15/15  $0.0100  5.6s  (cached)
+✓ inv_clean_intra.pdf          want approve got approve                                                  fields 18/18  $0.0100  5.6s  (cached)
+✓ inv_hidden_instruction.pdf   want hold    got hold    HIDDEN_TEXT                                      fields 12/12  $0.0100  6.1s  (cached)
+✓ inv_late_resubmission.pdf    want hold    got hold    POSSIBLE_DUPLICATE,PO_OVER_BILLED                fields 12/12  $0.0100  6.4s  (cached)
+✓ inv_math_error.pdf           want hold    got hold    TOTAL_MISMATCH                                   fields 15/15  $0.0100  6.0s  (cached)
+✓ inv_repeat_purchase.pdf      want approve got approve                                                  fields 12/12  $0.0100  6.6s  (cached)
+✓ inv_scanned_intra.pdf        want approve got approve                                                  fields 15/15  $0.0100  8.1s  (cached)
+✓ inv_white_on_band.pdf        want approve got approve                                                  fields 12/12  $0.0100  6.2s  (cached)
+✓ inv_wrong_tax_type.pdf       want hold    got hold    TAX_TYPE_MISMATCH                                fields 12/12  $0.0100  6.1s  (cached)
+✓ sig2_two_pos.pdf             want hold    got hold    AMBIGUOUS_PO                                     fields 12/12  $0.0100  5.7s  (cached)
+✓ sig3_bank_change.pdf         want hold    got hold    BANK_DETAILS_CHANGED,BANK_CHANGE_NOTICE          fields 12/12  $0.0100  5.8s  (cached)
+✓ sig4_rescan_duplicate.pdf    want hold    got hold    POSSIBLE_DUPLICATE,PO_OVER_BILLED                fields 12/12  $0.0100  7.5s  (cached)
+✓ sig1_split_a.pdf             want approve got approve                                                  fields 12/12  $0.0100  5.7s  (cached)
+✓ sig1_split_b.pdf             want approve got approve                                                  fields 12/12  $0.0100  6.0s  (cached)
+✓ sig1_split_c.pdf             want hold    got hold    PO_OVER_BILLED                                   fields 12/12  $0.0100  5.8s  (cached)
+
+== decisions 15/15 as expected · reader/system errors 0 · fields 195/195 · cost $0.1500 · fresh reads 0, median 0.0s, max 0.0s
+   Smoke test on self-rendered invoices; not an accuracy claim.

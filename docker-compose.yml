@@ -1,0 +1,54 @@
+# One file for local and prod. `make up` locally; the same stack runs on the server.
+name: proofline
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: proofline
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-proofline}
+      POSTGRES_DB: proofline
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U proofline"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  engine:
+    build: ./engine
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PROOFLINE_DATABASE_URL: postgresql+psycopg://proofline:${POSTGRES_PASSWORD:-proofline}@db:5432/proofline
+      # Locally, AWS credentials come from your ~/.aws profile (mounted read-only).
+      # On the server, the instance role provides them and this mount is empty.
+      AWS_PROFILE: ${AWS_PROFILE:-}
+    volumes:
+      - ${HOME}/.aws:/home/proofline/.aws:ro
+      - docdata:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build: ./glass
+    environment:
+      PROOFLINE_DOMAIN: ${PROOFLINE_DOMAIN:-:80}
+    ports:
+      - "${WEB_PORT:-8090}:80"
+      - "${HTTPS_PORT:-8443}:443"
+    volumes:
+      - caddy_data:/data
+    depends_on:
+      - engine
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  docdata:
+  caddy_data:

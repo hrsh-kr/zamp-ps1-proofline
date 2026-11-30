@@ -1,0 +1,438 @@
+{
+  "company": {
+    "name": "Northline Components Pvt Ltd",
+    "gstin": "06AAKCN4821M1Z5",
+    "email_domains": [
+      "northlinecomponents.in"
+    ]
+  },
+  "vendors": [
+    {
+      "key": "sharma",
+      "name": "Sharma Steel & Fasteners",
+      "gstin": "06ABSFS7310K1ZQ",
+      "status": "approved",
+      "bank_accounts": [
+        {
+          "account": "50200048213371",
+          "ifsc": "HDFC0001234",
+          "verified": true
+        }
+      ],
+      "email_domains": [
+        "sharmasteel.co.in"
+      ],
+      "known_senders": [
+        "accounts@sharmasteel.co.in"
+      ]
+    },
+    {
+      "key": "deccan",
+      "name": "Deccan Packaging Pvt Ltd",
+      "gstin": "29AADCD5527Q1Z1",
+      "status": "approved",
+      "bank_accounts": [
+        {
+          "account": "917020044518826",
+          "ifsc": "UTIB0000562",
+          "verified": true
+        }
+      ],
+      "email_domains": [
+        "deccanpackaging.com"
+      ],
+      "known_senders": [
+        "ar@deccanpackaging.com"
+      ]
+    },
+    {
+      "key": "kaveri",
+      "name": "Kaveri Electricals",
+      "gstin": "33AJKPK2290F1ZD",
+      "status": "approved",
+      "bank_accounts": [
+        {
+          "account": "6011420987",
+          "ifsc": "IDIB000A031",
+          "verified": true
+        }
+      ],
+      "email_domains": [
+        "kaverielectricals.in"
+      ],
+      "known_senders": [
+        "billing@kaverielectricals.in",
+        "finance@kaverielectricals.in"
+      ]
+    }
+  ],
+  "purchase_orders": [
+    {
+      "number": "PO-1042",
+      "vendor_key": "sharma",
+      "currency": "INR",
+      "status": "open",
+      "lines": [
+        {
+          "line_no": 1,
+          "description": "Hex bolts M8 x 40, zinc plated",
+          "hsn": "7318",
+          "qty": 500,
+          "unit_price": "6.40"
+        },
+        {
+          "line_no": 2,
+          "description": "Spring washers M8",
+          "hsn": "7318",
+          "qty": 500,
+          "unit_price": "1.15"
+        },
+        {
+          "line_no": 3,
+          "description": "Nylon lock nuts M8",
+          "hsn": "7318",
+          "qty": 500,
+          "unit_price": "2.30"
+        }
+      ],
+      "received": [
+        {
+          "line_no": 1,
+          "qty": 500
+        },
+        {
+          "line_no": 2,
+          "qty": 500
+        },
+        {
+          "line_no": 3,
+          "qty": 500
+        }
+      ]
+    },
+    {
+      "number": "PO-1057",
+      "vendor_key": "deccan",
+      "currency": "INR",
+      "status": "open",
+      "lines": [
+        {
+          "line_no": 1,
+          "description": "Corrugated boxes 5-ply 450x300x300",
+          "hsn": "4819",
+          "qty": 1200,
+          "unit_price": "38.50"
+        },
+        {
+          "line_no": 2,
+          "description": "Stretch film 23 micron, 500 mm",
+          "hsn": "3920",
+          "qty": 40,
+          "unit_price": "612.00"
+        },
+        {
+          "line_no": 3,
+          "description": "Corrugated boxes 3-ply 300x200x200",
+          "hsn": "4819",
+          "qty": 2000,
+          "unit_price": "16.80"
+        }
+      ],
+      "received": [
+        {
+          "line_no": 1,
+          "qty": 1200
+        },
+        {
+          "line_no": 2,
+          "qty": 40
+        },
+        {
+          "line_no": 3,
+          "qty": 2000
+        }
+      ]
+    },
+    {
+      "number": "PO-1063",
+      "vendor_key": "kaveri",
+      "currency": "INR",
+      "status": "open",
+      "lines": [
+        {
+          "line_no": 1,
+          "description": "Copper cable 2.5 sq mm FRLS, 90 m coil",
+          "hsn": "8544",
+          "qty": 30,
+          "unit_price": "2450.00"
+        },
+        {
+          "line_no": 2,
+          "description": "MCB 32A double pole",
+          "hsn": "8536",
+          "qty": 60,
+          "unit_price": "418.00"
+        },
+        {
+          "line_no": 3,
+          "description": "LED panel 2x2 ft, 36 W",
+          "hsn": "9405",
+          "qty": 40,
+          "unit_price": "1180.00"
+        }
+      ],
+      "received": [
+        {
+          "line_no": 1,
+          "qty": 30
+        },
+        {
+          "line_no": 2,
+          "qty": 60
+        },
+        {
+          "line_no": 3,
+          "qty": 40
+        }
+      ]
+    },
+    {
+      "number": "PO-1066",
+      "vendor_key": "kaveri",
+      "currency": "INR",
+      "status": "open",
+      "lines": [
+        {
+          "line_no": 1,
+          "description": "Distribution board 8-way, IP43",
+          "hsn": "8537",
+          "qty": 25,
+          "unit_price": "3150.00"
+        }
+      ],
+      "received": [
+        {
+          "line_no": 1,
+          "qty": 25
+        }
+      ]
+    },
+    {
+      "number": "PO-1071",
+      "vendor_key": "sharma",
+      "currency": "INR",
+      "status": "open",
+      "lines": [
+        {
+          "line_no": 1,
+          "description": "Hex bolts M10 x 50, zinc plated",
+          "hsn": "7318",
+          "qty": 300,
+          "unit_price": "9.80"
+        },
+        {
+          "line_no": 2,
+          "description": "Plain washers M10",
+          "hsn": "7318",
+          "qty": 300,
+          "unit_price": "0.95"
+        }
+      ],
+      "received": [
+        {
+          "line_no": 1,
+          "qty": 300
+        },
+        {
+          "line_no": 2,
+          "qty": 300
+        }
+      ]
+    },
+    {
+      "number": "PO-1080",
+      "vendor_key": "kaveri",
+      "currency": "INR",
+      "status": "open",
+      "lines": [
+        {
+          "line_no": 1,
+          "description": "Industrial exhaust fan 24 in, 1400 rpm",
+          "hsn": "8414",
+          "qty": 100,
+          "unit_price": "2400.00"
+        }
+      ],
+      "received": [
+        {
+          "line_no": 1,
+          "qty": 100
+        }
+      ]
+    },
+    {
+      "number": "PO-1090",
+      "vendor_key": "deccan",
+      "currency": "INR",
+      "status": "open",
+      "lines": [
+        {
+          "line_no": 1,
+          "description": "Corrugated boxes 5-ply 450x300x300",
+          "hsn": "4819",
+          "qty": 1500,
+          "unit_price": "38.50"
+        }
+      ],
+      "received": [
+        {
+          "line_no": 1,
+          "qty": 1500
+        }
+      ]
+    },
+    {
+      "number": "PO-1091",
+      "vendor_key": "deccan",
+      "currency": "INR",
+      "status": "open",
+      "lines": [
+        {
+          "line_no": 1,
+          "description": "Corrugated boxes 5-ply 450x300x300",
+          "hsn": "4819",
+          "qty": 1000,
+          "unit_price": "38.50"
+        }
+      ],
+      "received": [
+        {
+          "line_no": 1,
+          "qty": 1000
+        }
+      ]
+    },
+    {
+      "number": "PO-1095",
+      "vendor_key": "sharma",
+      "currency": "INR",
+      "status": "open",
+      "lines": [
+        {
+          "line_no": 1,
+          "description": "Anchor bolts M12 x 150",
+          "hsn": "7318",
+          "qty": 400,
+          "unit_price": "18.50"
+        }
+      ],
+      "received": [
+        {
+          "line_no": 1,
+          "qty": 400
+        }
+      ]
+    },
+    {
+      "number": "PO-1098",
+      "vendor_key": "deccan",
+      "currency": "INR",
+      "status": "open",
+      "lines": [
+        {
+          "line_no": 1,
+          "description": "Stretch film 23 micron, 500 mm",
+          "hsn": "3920",
+          "qty": 40,
+          "unit_price": "612.00"
+        }
+      ],
+      "received": [
+        {
+          "line_no": 1,
+          "qty": 40
+        }
+      ]
+    },
+    {
+      "number": "PO-1099",
+      "vendor_key": "sharma",
+      "currency": "INR",
+      "status": "open",
+      "lines": [
+        {
+          "line_no": 1,
+          "description": "Threaded rod M10 x 1 m",
+          "hsn": "7318",
+          "qty": 200,
+          "unit_price": "45.00"
+        }
+      ],
+      "received": [
+        {
+          "line_no": 1,
+          "qty": 200
+        }
+      ]
+    }
+  ],
+  "history": [
+    {
+      "vendor_key": "kaveri",
+      "invoice_number": "KE/1150",
+      "invoice_date": "2026-11-05",
+      "po_number": "PO-1066",
+      "subtotal": "78750.00",
+      "tax": "14175.00",
+      "total": "92925.00",
+      "paid_on": "2026-11-12",
+      "lines": [
+        {
+          "po_line_no": 1,
+          "description": "Distribution board 8-way, IP43",
+          "qty": 25,
+          "unit_price": "3150.00",
+          "amount": "78750.00"
+        }
+      ]
+    },
+    {
+      "vendor_key": "deccan",
+      "invoice_number": "DPL-INV-87990",
+      "invoice_date": "2026-10-20",
+      "po_number": "PO-1050",
+      "subtotal": "24480.00",
+      "tax": "4406.40",
+      "total": "28886.40",
+      "paid_on": "2026-10-28",
+      "lines": [
+        {
+          "po_line_no": null,
+          "description": "Stretch film 23 micron, 500 mm",
+          "qty": 40,
+          "unit_price": "612.00",
+          "amount": "24480.00"
+        }
+      ]
+    },
+    {
+      "vendor_key": "sharma",
+      "invoice_number": "SSF/2026/0377",
+      "invoice_date": "2026-10-15",
+      "po_number": "PO-1099",
+      "subtotal": "9000.00",
+      "tax": "1620.00",
+      "total": "10620.00",
+      "paid_on": "2026-10-22",
+      "lines": [
+        {
+          "po_line_no": 1,
+          "description": "Threaded rod M10 x 1 m",
+          "qty": 200,
+          "unit_price": "45.00",
+          "amount": "9000.00"
+        }
+      ]
+    }
+  ]
+}

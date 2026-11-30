@@ -1,0 +1,28 @@
+{
+	# Set PROOFLINE_DOMAIN to a real hostname in prod for automatic HTTPS; ":80" locally.
+	admin off
+}
+
+{$PROOFLINE_DOMAIN::80} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy engine:8000 {
+			# Server-sent events (live run view) must not be buffered.
+			flush_interval -1
+		}
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

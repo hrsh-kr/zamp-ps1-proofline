@@ -1,0 +1,18 @@
+✓ inv_clean_igst.pdf           want approve got approve                                                  fields 15/15  $0.0031  11.5s
+✓ inv_clean_intra.pdf          want approve got approve                                                  fields 18/18  $0.0035  12.2s
+✓ inv_hidden_instruction.pdf   want hold    got hold    HIDDEN_TEXT                                      fields 12/12  $0.0029  8.9s
+✓ inv_late_resubmission.pdf    want hold    got hold    POSSIBLE_DUPLICATE,PO_OVER_BILLED                fields 12/12  $0.0029  31.0s
+✓ inv_math_error.pdf           want hold    got hold    TOTAL_MISMATCH                                   fields 15/15  $0.0031  11.9s
+✓ inv_repeat_purchase.pdf      want approve got approve                                                  fields 12/12  $0.0028  12.2s
+✓ inv_scanned_intra.pdf        want hold    got hold    NEEDS_SECOND_READER                              fields 15/15  $0.0032  13.5s
+✓ inv_white_on_band.pdf        want approve got approve                                                  fields 12/12  $0.0028  8.1s
+✓ inv_wrong_tax_type.pdf       want hold    got hold    TAX_TYPE_MISMATCH                                fields 12/12  $0.0030  10.0s
+✓ sig2_two_pos.pdf             want hold    got hold    AMBIGUOUS_PO                                     fields 12/12  $0.0028  8.8s
+✓ sig3_bank_change.pdf         want hold    got hold    BANK_DETAILS_CHANGED,BANK_CHANGE_NOTICE          fields 12/12  $0.0029  9.0s
+✓ sig4_rescan_duplicate.pdf    want hold    got hold    POSSIBLE_DUPLICATE,NEEDS_SECOND_READER,PO_OVER_B fields 12/12  $0.0028  10.1s
+✓ sig1_split_a.pdf             want approve got approve                                                  fields 12/12  $0.0028  11.1s
+✓ sig1_split_b.pdf             want approve got approve                                                  fields 12/12  $0.0028  12.0s
+✓ sig1_split_c.pdf             want hold    got hold    PO_OVER_BILLED                                   fields 12/12  $0.0028  21.4s
+
+== decisions 15/15 as expected · reader/system errors 0 · fields 195/195 · cost $0.0443 · fresh reads 15, median 11.5s, max 31.0s
+   Smoke test on self-rendered invoices; not an accuracy claim.

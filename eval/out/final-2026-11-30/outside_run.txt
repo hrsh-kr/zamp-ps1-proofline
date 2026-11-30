@@ -1,0 +1,20 @@
+forty_pages.pdf                hold     PAGES_EXCEEDED                                                   $0.0000   0.0s
+                               Q (AP clerk): Split the PDF into separate invoices, or review it by hand.
+page_scan.png                  approve                                                                   $0.0137  12.7s
+                               Q (None): None
+                               verified vs source: all fields match
+password_protected.pdf         hold     UNREADABLE_FILE                                                  $0.0000   0.0s
+                               Q (Vendor): Ask the vendor to resend the invoice without a password.
+phone_photo.jpg                approve                                                                   $0.0134  15.8s
+                               Q (None): None
+                               verified vs source: all fields match
+plain_text_known_vendor.pdf    approve                                                                   $0.0000   0.4s
+                               Q (None): None
+                               verified vs source: all fields match
+truncated.pdf                  hold     UNREADABLE_FILE                                                  $0.0000   0.0s
+                               Q (Vendor): The file is damaged or cut off; ask the vendor for a fresh copy.
+two_page_invoice.pdf           approve                                                                   $0.0000   0.3s
+                               Q (None): None
+                               verified vs source: all fields match
+us_invoice_no_gstin.pdf        hold     UNKNOWN_VENDOR,MISSING_FIELD,DISPUTED_VALUE,TAX_ID_MISSING       $0.0000   0.2s
+                               Q (Procurement): Onboard this vendor, or tell us which existing vendor this is.

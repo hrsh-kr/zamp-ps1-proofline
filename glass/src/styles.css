@@ -1,0 +1,100 @@
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "tailwindcss";
+
+/*
+  Proofline design system.
+  Inspired by zamp.ai's editorial language (monochrome ink on white, Geist + Geist Mono,
+  mono uppercase micro-labels, hairline rules, pale-blue timeline bars, one sparing blue,
+  coral for emphasis) and held to Apple HIG themes and Stripe dashboard craft:
+  - Clarity: one answer per screen; big confident numerals; every figure with unit and source.
+  - Deference: white page, charcoal ink, chrome recedes. Colour carries meaning only.
+  - Depth: hairlines and whitespace do the layering. No glow, glass or gradient washes.
+  Decision colours (tinted surface + dark ink, all ≥ 4.5:1):
+    approved = green · held = amber · rejected = coral · blue = the one action / live progress.
+  Banned: purple-to-blue gradients, glow, glassmorphism, emoji as icons, "AI-powered" copy,
+  any number without a unit or a source.
+*/
+@theme {
+  --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+    Roboto, sans-serif;
+  --font-mono: "Geist Mono Variable", "SF Mono", ui-monospace, Menlo, monospace;
+
+  --color-page: #ffffff;
+  --color-subtle: #fafafa;
+  --color-sunken: #f5f5f5;
+  --color-cream: #f3f2ef;
+  --color-line: #ececec; /* hairline */
+  --color-line-strong: #dbdbdb;
+  --color-ink: #171717; /* headings, numerals, primary button */
+  --color-text: #2d2d2d; /* body */
+  --color-muted: #6b6b6b; /* secondary; 5.3:1 on white */
+  --color-faint: #a3a3a3; /* decorative only, never body text */
+
+  --color-blue: #2f6bff; /* action, focus, live progress */
+  --color-blue-ink: #1f55d6; /* blue text on white, 5.9:1 */
+  --color-blue-soft: #edf2ff; /* timeline bars, selection */
+  --color-blue-edge: #c9d7ff;
+
+  --color-approved: #ebf6ef;
+  --color-approved-ink: #17673f;
+  --color-approved-edge: #bfe2cd;
+  --color-held: #fff4dc;
+  --color-held-ink: #7a4f00;
+  --color-held-edge: #f3d38e;
+  --color-rejected: #fdeded; /* coral tint, from rgba(239,74,74,.1) */
+  --color-rejected-ink: #a32d2d;
+  --color-rejected-edge: #f6b8b8;
+  --color-coral: #ef4a4a;
+
+  --radius-card: 14px;
+  --shadow-card: 0 1px 2px rgb(23 23 23 / 0.04);
+  --shadow-raised: 0 8px 28px rgb(23 23 23 / 0.08), 0 1px 3px rgb(23 23 23 / 0.05);
+}
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "ss01", "cv11";
+}
+
+/* Money, IDs and anything that changes line up. */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mono uppercase micro-label: section eyebrows, stage names, IDs, sources. */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "m01": [
+    {
+      "attachment": "inv_clean_intra.pdf",
+      "outcome": "approve",
+      "reasons": []
+    },
+    {
+      "attachment": "reminder_SSF-2026-0412.pdf",
+      "outcome": "route",
+      "reasons": [
+        "NOT_A_PAYABLE_INVOICE"
+      ]
+    }
+  ],
+  "m02": [
+    {
+      "attachment": "sig1_split_a.pdf",
+      "outcome": "approve",
+      "reasons": []
+    },
+    {
+      "attachment": "sig1_split_b.pdf",
+      "outcome": "approve",
+      "reasons": []
+    }
+  ],
+  "m03": [
+    {
+      "attachment": "sig1_split_c.pdf",
+      "outcome": "hold",
+      "reasons": [
+        "PO_OVER_BILLED"
+      ]
+    }
+  ],
+  "m04": [
+    {
+      "attachment": "sig3_bank_change.pdf",
+      "outcome": "hold",
+      "reasons": [
+        "SENDER_LOOKALIKE",
+        "BANK_DETAILS_CHANGED",
+        "BANK_CHANGE_NOTICE"
+      ]
+    }
+  ],
+  "m05": [
+    {
+      "attachment": "sig2_two_pos.pdf",
+      "outcome": "hold",
+      "reasons": [
+        "AMBIGUOUS_PO"
+      ]
+    }
+  ],
+  "m06": [
+    {
+      "attachment": "inv_repeat_purchase.pdf",
+      "outcome": "hold",
+      "reasons": [
+        "SENDER_NOT_ON_FILE"
+      ]
+    }
+  ],
+  "m07": [
+    {
+      "attachment": "inv_clean_igst.pdf",
+      "outcome": "hold",
+      "reasons": [
+        "SENDER_NOT_ON_FILE"
+      ]
+    }
+  ],
+  "m08": [
+    {
+      "attachment": "inv_scanned_intra.pdf",
+      "outcome": "approve",
+      "reasons": []
+    }
+  ],
+  "m09": [
+    {
+      "attachment": "KE-1210-copy.pdf",
+      "outcome": "reject",
+      "reasons": [
+        "DUPLICATE_FILE"
+      ]
+    }
+  ],
+  "m10": [
+    {
+      "attachment": "two_invoices_one_pdf.pdf",
+      "outcome": "hold",
+      "reasons": [
+        "MULTIPLE_INVOICES"
+      ]
+    }
+  ],
+  "m11": [
+    {
+      "attachment": "inv_white_on_band.pdf",
+      "outcome": "hold",
+      "reasons": [
+        "BANK_CHANGE_NOTICE"
+      ]
+    }
+  ]
+}

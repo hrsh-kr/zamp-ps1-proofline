@@ -1,0 +1,5 @@
+scorecard {'decisions_matched': 18, 'wrong_approvals': 0, 'fields': '240/240', 'touchless_on_approvable': '10/10'}
+dashboard {'invoices': 18, 'approved': 10, 'held': 8, 'median_decision_seconds': 7.6}
+master/posted-invoices 3
+review 8
+inbox 0

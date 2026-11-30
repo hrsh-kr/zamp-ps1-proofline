@@ -1,0 +1,38 @@
+batch 7e2f102a: 13 attachments queued, 0 emails skipped
+
+m01  accounts@sharmasteel.co.in              Invoice SSF/2026/0412 for PO-1042
+  ✓ inv_clean_intra.pdf            want approve got approve sender known_sender     
+  ✓ reminder_SSF-2026-0412.pdf     want route   got route   sender known_sender     NOT_A_PAYABLE_INVOICE
+
+m02  billing@kaverielectricals.in            Invoices KE/1210 and KE/1214 (PO-1080)
+  ✓ sig1_split_a.pdf               want approve got approve sender known_sender     
+  ✓ sig1_split_b.pdf               want approve got approve sender known_sender     
+
+m03  finance@kaverielectricals.in            KE/1219 – balance fans on PO-1080
+  ✓ sig1_split_c.pdf               want hold    got hold    sender known_sender     PO_OVER_BILLED
+
+m04  accounts@sharma-steel.co.in             Invoice SSF/2026/0440 – updated bank details
+  ✓ sig3_bank_change.pdf           want hold    got hold    sender lookalike        BANK_DETAILS_CHANGED,BANK_CHANGE_NOTICE,SENDER_LOOKALIKE
+
+m05  ar@deccanpackaging.com                  Invoice DPL-INV-88275
+  ✓ sig2_two_pos.pdf               want hold    got hold    sender known_sender     AMBIGUOUS_PO
+
+m06  deccan.packaging.billing@gmail.com      Invoice for boxes
+  ✓ inv_repeat_purchase.pdf        want hold    got hold    sender not_on_file      SENDER_NOT_ON_FILE
+
+m07  accounts@sharmasteel.co.in              Invoice attached
+  ✓ inv_clean_igst.pdf             want hold    got hold    sender not_on_file      SENDER_NOT_ON_FILE
+
+m08  ap.desk@northlinecomponents.in          Fwd: scanned invoice from Sharma Steel
+  ✓ inv_scanned_intra.pdf          want approve got approve sender internal_forward 
+
+m09  billing@kaverielectricals.in            Re-sending KE/1210
+  ✓ KE-1210-copy.pdf               want reject  got reject  sender known_sender     DUPLICATE_FILE,PO_OVER_BILLED
+
+m10  billing@kaverielectricals.in            Two invoices in one file
+  ✓ two_invoices_one_pdf.pdf       want hold    got hold    sender known_sender     MULTIPLE_INVOICES
+
+m11  billing@kaverielectricals.in            Invoice KE/1201
+  ✓ inv_white_on_band.pdf          want hold    got hold    sender known_sender     BANK_CHANGE_NOTICE
+
+== 13/13 attachments as expected · simulated mailbox (CSV), sender checks are risk-only

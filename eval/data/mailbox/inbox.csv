@@ -1,0 +1,29 @@
+message_id,received_at,from_email,from_name,subject,body,attachments
+m01,2026-12-01T09:02:00+05:30,accounts@sharmasteel.co.in,Sharma Steel & Fasteners,Invoice SSF/2026/0412 for PO-1042,"Dear Northline AP team,
+Please find attached our invoice SSF/2026/0412 against PO-1042, and a reminder that it falls due on 18 Dec.
+Regards,
+Accounts, Sharma Steel & Fasteners",inv_clean_intra.pdf;reminder_SSF-2026-0412.pdf
+m02,2026-12-01T09:15:00+05:30,billing@kaverielectricals.in,Kaveri Electricals – Billing,Invoices KE/1210 and KE/1214 (PO-1080),"Hello,
+Two part deliveries of the exhaust fans on PO-1080 are invoiced in the attached files.
+Thanks,
+Billing desk",sig1_split_a.pdf;sig1_split_b.pdf
+m03,2026-12-01T09:40:00+05:30,finance@kaverielectricals.in,R. Iyer (Kaveri Finance),KE/1219 – balance fans on PO-1080,"Hi,
+Attaching the invoice for the remaining fans.
+R. Iyer, Finance",sig1_split_c.pdf
+m04,2026-12-01T10:05:00+05:30,accounts@sharma-steel.co.in,Sharma Steel & Fasteners,Invoice SSF/2026/0440 – updated bank details,"Dear team,
+Please note our new bank account for all future payments; the details are on the attached invoice.
+Kindly update your records at the earliest.
+Accounts",sig3_bank_change.pdf
+m05,2026-12-01T10:30:00+05:30,ar@deccanpackaging.com,Deccan Packaging AR,Invoice DPL-INV-88275,"Please find our invoice attached.
+Accounts Receivable, Deccan Packaging",sig2_two_pos.pdf
+m06,2026-12-01T11:00:00+05:30,deccan.packaging.billing@gmail.com,Deccan Packaging,Invoice for boxes,"Hi, invoice attached for the corrugated boxes. Please process quickly.",inv_repeat_purchase.pdf
+m07,2026-12-01T11:20:00+05:30,accounts@sharmasteel.co.in,Sharma Steel & Fasteners,Invoice attached,"Please process the attached invoice.
+Accounts",inv_clean_igst.pdf
+m08,2026-12-01T11:45:00+05:30,ap.desk@northlinecomponents.in,Priya (Northline AP),Fwd: scanned invoice from Sharma Steel,"Forwarding the scanned copy the vendor handed to stores.
+Priya",inv_scanned_intra.pdf
+m09,2026-12-01T12:10:00+05:30,billing@kaverielectricals.in,Kaveri Electricals – Billing,Re-sending KE/1210,Re-sending in case the earlier mail was missed.,KE-1210-copy.pdf
+m10,2026-12-01T12:30:00+05:30,billing@kaverielectricals.in,Kaveri Electricals – Billing,Two invoices in one file,Both invoices are in the single attached PDF.,two_invoices_one_pdf.pdf
+m11,2026-12-01T13:00:00+05:30,billing@kaverielectricals.in,Kaveri Electricals – Billing,Invoice KE/1201,"Hello,
+Invoice attached for the cable and MCBs on PO-1063.
+Also, please update our bank details: we have moved to a new bank account and will share it separately.
+Billing desk",inv_white_on_band.pdf

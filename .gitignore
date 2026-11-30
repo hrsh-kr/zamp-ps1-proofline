@@ -1,0 +1,36 @@
+# secrets
+.env
+*.pem
+
+# python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# node
+node_modules/
+dist/
+
+# os / editors
+.DS_Store
+.idea/
+.vscode/
+
+# local artefacts (eval/out results are kept: the README links them; screens duplicate docs/screens)
+eval/out/screens/
+eval/data/fresh/
+
+# personal and third-party files kept beside the project, and local tool settings
+2022198_HarshKumar.pdf
+ASA Case Study*
+jd_from linkedin.txt
+.claude/
+
+# internal working notes
+review/
+
+# local backups
+backup/

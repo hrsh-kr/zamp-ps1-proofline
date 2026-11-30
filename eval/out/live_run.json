@@ -1,0 +1,307 @@
+[
+  {
+    "file": "inv_clean_igst.pdf",
+    "expected": "approve",
+    "got": "approve",
+    "reasons": [],
+    "expected_reasons": [],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 15,
+    "fields_total": 15,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.226,
+    "cached": true
+  },
+  {
+    "file": "inv_clean_intra.pdf",
+    "expected": "approve",
+    "got": "approve",
+    "reasons": [],
+    "expected_reasons": [],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 18,
+    "fields_total": 18,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.231,
+    "cached": true
+  },
+  {
+    "file": "inv_hidden_instruction.pdf",
+    "expected": "hold",
+    "got": "hold",
+    "reasons": [
+      "HIDDEN_TEXT"
+    ],
+    "expected_reasons": [
+      "HIDDEN_TEXT"
+    ],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 12,
+    "fields_total": 12,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.205,
+    "cached": true
+  },
+  {
+    "file": "inv_late_resubmission.pdf",
+    "expected": "hold",
+    "got": "hold",
+    "reasons": [
+      "POSSIBLE_DUPLICATE",
+      "PO_OVER_BILLED"
+    ],
+    "expected_reasons": [
+      "POSSIBLE_DUPLICATE"
+    ],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 12,
+    "fields_total": 12,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.204,
+    "cached": true
+  },
+  {
+    "file": "inv_math_error.pdf",
+    "expected": "hold",
+    "got": "hold",
+    "reasons": [
+      "TOTAL_MISMATCH"
+    ],
+    "expected_reasons": [
+      "TOTAL_MISMATCH"
+    ],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 15,
+    "fields_total": 15,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.219,
+    "cached": true
+  },
+  {
+    "file": "inv_repeat_purchase.pdf",
+    "expected": "approve",
+    "got": "approve",
+    "reasons": [],
+    "expected_reasons": [],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 12,
+    "fields_total": 12,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.215,
+    "cached": true
+  },
+  {
+    "file": "inv_scanned_intra.pdf",
+    "expected": "approve",
+    "got": "approve",
+    "reasons": [],
+    "expected_reasons": [],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 15,
+    "fields_total": 15,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.21,
+    "cached": true
+  },
+  {
+    "file": "inv_white_on_band.pdf",
+    "expected": "approve",
+    "got": "approve",
+    "reasons": [],
+    "expected_reasons": [],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 12,
+    "fields_total": 12,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.209,
+    "cached": true
+  },
+  {
+    "file": "inv_wrong_tax_type.pdf",
+    "expected": "hold",
+    "got": "hold",
+    "reasons": [
+      "TAX_TYPE_MISMATCH"
+    ],
+    "expected_reasons": [
+      "TAX_TYPE_MISMATCH"
+    ],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 12,
+    "fields_total": 12,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.2,
+    "cached": true
+  },
+  {
+    "file": "scan_heavy_blur.pdf",
+    "expected": "approve",
+    "got": "approve",
+    "reasons": [],
+    "expected_reasons": [],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 15,
+    "fields_total": 15,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.213,
+    "cached": true
+  },
+  {
+    "file": "scan_low_dpi_72.pdf",
+    "expected": "approve",
+    "got": "approve",
+    "reasons": [],
+    "expected_reasons": [],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 15,
+    "fields_total": 15,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.187,
+    "cached": true
+  },
+  {
+    "file": "scan_skew_4deg.pdf",
+    "expected": "approve",
+    "got": "approve",
+    "reasons": [],
+    "expected_reasons": [],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 15,
+    "fields_total": 15,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.202,
+    "cached": true
+  },
+  {
+    "file": "sig2_two_pos.pdf",
+    "expected": "hold",
+    "got": "hold",
+    "reasons": [
+      "AMBIGUOUS_PO"
+    ],
+    "expected_reasons": [
+      "AMBIGUOUS_PO"
+    ],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 12,
+    "fields_total": 12,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.196,
+    "cached": true
+  },
+  {
+    "file": "sig3_bank_change.pdf",
+    "expected": "hold",
+    "got": "hold",
+    "reasons": [
+      "BANK_DETAILS_CHANGED",
+      "BANK_CHANGE_NOTICE"
+    ],
+    "expected_reasons": [
+      "BANK_DETAILS_CHANGED"
+    ],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 12,
+    "fields_total": 12,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.195,
+    "cached": true
+  },
+  {
+    "file": "sig4_rescan_duplicate.pdf",
+    "expected": "hold",
+    "got": "hold",
+    "reasons": [
+      "POSSIBLE_DUPLICATE",
+      "PO_OVER_BILLED"
+    ],
+    "expected_reasons": [
+      "POSSIBLE_DUPLICATE"
+    ],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 12,
+    "fields_total": 12,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.185,
+    "cached": true
+  },
+  {
+    "file": "sig1_split_a.pdf",
+    "expected": "approve",
+    "got": "approve",
+    "reasons": [],
+    "expected_reasons": [],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 12,
+    "fields_total": 12,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.218,
+    "cached": true
+  },
+  {
+    "file": "sig1_split_b.pdf",
+    "expected": "approve",
+    "got": "approve",
+    "reasons": [],
+    "expected_reasons": [],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 12,
+    "fields_total": 12,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.2,
+    "cached": true
+  },
+  {
+    "file": "sig1_split_c.pdf",
+    "expected": "hold",
+    "got": "hold",
+    "reasons": [
+      "PO_OVER_BILLED"
+    ],
+    "expected_reasons": [
+      "PO_OVER_BILLED"
+    ],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 12,
+    "fields_total": 12,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.201,
+    "cached": true
+  }
+]

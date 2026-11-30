@@ -1,0 +1,41 @@
+{
+	admin off
+}
+
+{$PROOFLINE_DOMAIN} {
+	encode zstd gzip
+
+	# cf-begin: only CloudFront knows this header, so the site can't be reached around it.
+	@direct not header X-Origin-Secret "{$ORIGIN_SECRET}"
+	respond @direct "Use the demo URL." 403
+	# cf-end
+
+	# One shared demo login covers everything: pages, API, uploads and the live event stream.
+	basic_auth {
+		{$BASIC_USER} {$BASIC_HASH}
+	}
+
+	request_body {
+		max_size 10MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy engine:8000 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

@@ -1,0 +1,65 @@
+✓ inv_clean_igst.pdf           want approve got approve                                                  fields 15/15  $0.0131  17.6s
+✓ inv_clean_intra.pdf          want approve got approve                                                  fields 18/18  $0.0135  17.5s
+✓ inv_hidden_instruction.pdf   want hold    got hold    HIDDEN_TEXT                                      fields 12/12  $0.0129  14.2s
+✓ inv_late_resubmission.pdf    want hold    got hold    POSSIBLE_DUPLICATE,PO_OVER_BILLED                fields 12/12  $0.0129  14.1s
+✓ inv_math_error.pdf           want hold    got hold    TOTAL_MISMATCH                                   fields 15/15  $0.0131  18.7s
+✓ inv_repeat_purchase.pdf      want approve got approve                                                  fields 12/12  $0.0128  12.7s
+✓ inv_scanned_intra.pdf        want approve got approve                                                  fields 15/15  $0.0132  15.2s
+✓ inv_white_on_band.pdf        want approve got approve                                                  fields 12/12  $0.0128  17.8s
+✓ inv_wrong_tax_type.pdf       want hold    got hold    TAX_TYPE_MISMATCH                                fields 12/12  $0.0130  11.3s
+✓ scan_heavy_blur.pdf          want approve got approve                                                  fields 15/15  $0.0132  22.5s
+✓ scan_low_dpi_72.pdf          want approve got approve                                                  fields 15/15  $0.0131  15.3s
+✓ scan_skew_4deg.pdf           want approve got approve                                                  fields 15/15  $0.0133  13.6s
+✗ sig2_two_pos.pdf             want hold    got hold    READER_UNAVAILABLE                               fields 1/9  $0.0100  50.1s
+      field miss: invoice_number=None (want 'DPL-INV-88275')
+      field miss: invoice_date=None (want '27/11/2026')
+      field miss: vendor_gstin=None (want '29AADCD5527Q1Z1')
+      field miss: buyer_gstin=None (want '06AAKCN4821M1Z5')
+      field miss: subtotal=None (want '19250.00')
+      field miss: total=None (want '22715.00')
+      field miss: bank_account=None (want '917020044518826')
+      field miss: ifsc=None (want 'UTIB0000562')
+✓ sig3_bank_change.pdf         want hold    got hold    BANK_DETAILS_CHANGED,BANK_CHANGE_NOTICE          fields 12/12  $0.0129  10.1s
+✗ sig4_rescan_duplicate.pdf    want hold    got hold    READER_UNAVAILABLE                               fields 0/9  $0.0000  41.1s
+      field miss: invoice_number=None (want 'KE/1172')
+      field miss: invoice_date=None (want '26/11/2026')
+      field miss: po_number=None (want 'PO-1066')
+      field miss: vendor_gstin=None (want '33AJKPK2290F1ZD')
+      field miss: buyer_gstin=None (want '06AAKCN4821M1Z5')
+      field miss: subtotal=None (want '78750.00')
+      field miss: total=None (want '92925.00')
+      field miss: bank_account=None (want '6011420987')
+      field miss: ifsc=None (want 'IDIB000A031')
+✗ sig1_split_a.pdf             want approve got hold    READER_UNAVAILABLE                               fields 0/9  $0.0000  12.3s
+      field miss: invoice_number=None (want 'KE/1210')
+      field miss: invoice_date=None (want '20/11/2026')
+      field miss: po_number=None (want 'PO-1080')
+      field miss: vendor_gstin=None (want '33AJKPK2290F1ZD')
+      field miss: buyer_gstin=None (want '06AAKCN4821M1Z5')
+      field miss: subtotal=None (want '96000.00')
+      field miss: total=None (want '113280.00')
+      field miss: bank_account=None (want '6011420987')
+      field miss: ifsc=None (want 'IDIB000A031')
+✗ sig1_split_b.pdf             want approve got hold    READER_UNAVAILABLE                               fields 0/9  $0.0000  12.3s
+      field miss: invoice_number=None (want 'KE/1214')
+      field miss: invoice_date=None (want '24/11/2026')
+      field miss: po_number=None (want 'PO-1080')
+      field miss: vendor_gstin=None (want '33AJKPK2290F1ZD')
+      field miss: buyer_gstin=None (want '06AAKCN4821M1Z5')
+      field miss: subtotal=None (want '84000.00')
+      field miss: total=None (want '99120.00')
+      field miss: bank_account=None (want '6011420987')
+      field miss: ifsc=None (want 'IDIB000A031')
+✗ sig1_split_c.pdf             want hold    got hold    READER_UNAVAILABLE                               fields 0/9  $0.0000  12.3s
+      field miss: invoice_number=None (want 'KE/1219')
+      field miss: invoice_date=None (want '28/11/2026')
+      field miss: po_number=None (want 'PO-1080')
+      field miss: vendor_gstin=None (want '33AJKPK2290F1ZD')
+      field miss: buyer_gstin=None (want '06AAKCN4821M1Z5')
+      field miss: subtotal=None (want '72000.00')
+      field miss: total=None (want '84960.00')
+      field miss: bank_account=None (want '6011420987')
+      field miss: ifsc=None (want 'IDIB000A031')
+
+== decisions 13/18 as expected · reader/system errors 5 · fields 181/225 · cost $0.1799 · fresh reads 18, median 15.2s, max 50.1s
+   Smoke test on self-rendered invoices; not an accuracy claim.
