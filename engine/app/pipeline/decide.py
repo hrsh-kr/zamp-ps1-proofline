@@ -58,6 +58,12 @@ RULES: dict[str, Rule] = {
         "Nothing to pay; confirm with the vendor if they think otherwise.",
         "AP clerk",
     ),
+    "PREVIOUSLY_REJECTED": Rule(
+        "reject",
+        "Rejected: a reviewer already rejected this invoice",
+        "If the vendor has corrected it, ask for a new invoice with a new number.",
+        "AP clerk",
+    ),
     "VENDOR_BLOCKED": Rule(
         "reject",
         "Rejected: this vendor is blocked",
@@ -194,6 +200,24 @@ RULES: dict[str, Rule] = {
         "hold",
         "Held: no vendor GSTIN on the invoice",
         "Ask the vendor for a corrected invoice?",
+        "Vendor",
+    ),
+    "NEGATIVE_AMOUNT": Rule(
+        "hold",
+        "Held: a quantity or total is zero or negative",
+        "Is this a credit note? Credit notes are matched to the original invoice, never paid as invoices.",
+        "AP clerk",
+    ),
+    "CURRENCY_MISMATCH": Rule(
+        "hold",
+        "Held: the invoice currency isn't the PO's currency",
+        "Ask the vendor to bill in the PO's currency, or have procurement amend the PO.",
+        "Procurement",
+    ),
+    "BUYER_GSTIN_MISSING": Rule(
+        "hold",
+        "Held: the invoice doesn't show our GSTIN",
+        "Ask the vendor for a corrected tax invoice showing our GSTIN; without it we can't claim the GST credit.",
         "Vendor",
     ),
     "TOTAL_MISMATCH": Rule(
@@ -397,6 +421,12 @@ def _details(code: str, facts: dict[str, Any]) -> str:
             f"it matches {first_dup.get('invoice_number')} dated {first_dup.get('invoice_date')} "
             f"(₹{first_dup.get('total')}{paid}): {', '.join(first_dup.get('signals', []))}."
         )
+    if code == "PREVIOUSLY_REJECTED":
+        rej = facts.get("rejected_before") or {}
+        return (
+            f"{rej.get('reviewer')} rejected {rej.get('invoice_number') or 'this invoice'} on "
+            f"{rej.get('at', '')[:10]}: “{rej.get('reason')}”."
+        )
     if code == "BANK_CHANGE_NOTICE":
         where = "the email" if bank.get("notice_source") == "email" else "the invoice"
         return (
@@ -516,7 +546,7 @@ def _findings(facts: dict[str, Any]) -> list[str]:
         c["reason"] for c in facts.get("checks", []) if c["status"] == "fail" and c.get("reason")
     ]
     found += facts.get("ledger_findings", [])
-    if not found and facts.get("over_approval_limit"):
+    if not found and facts.get("over_approval_limit") and not facts.get("second_approval"):
         found.append("NEEDS_SECOND_APPROVER")
     # Fail closed: an approval needs positive evidence from every S2 check, not just silence.
     if not found and not _complete(facts):
@@ -562,6 +592,11 @@ def decide(facts: dict[str, Any]) -> dict[str, Any]:
                 "Every critical value was found on the page; arithmetic, dates and GST rules pass; the "
                 "vendor is approved with matching bank details; no duplicate was found; and every line "
                 f"fits {po} ({basis}) within the ordered and received quantities and price tolerance."
+                + (
+                    f" Above the single-approver limit; second approval by {sa['reviewer']}: {sa['reason']}"
+                    if (sa := facts.get("second_approval"))
+                    else ""
+                )
             ),
             "question": None,
             "owner": None,

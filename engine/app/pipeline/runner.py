@@ -294,7 +294,7 @@ def st_read(ctx: Ctx) -> dict[str, Any]:
 
 def st_classify(ctx: Ctx) -> dict[str, Any]:
     assert ctx.extraction and ctx.layer
-    rule_type = classify.by_rules(ctx.layer.full_text()) if ctx.layer.has_text else None
+    rule_type = classify.by_title(ctx.layer.words) if ctx.layer.has_text else None
     doc_type, basis = classify.combine(rule_type, ctx.extraction.document_type)
     ctx.facts["doc"].update({"doc_type": doc_type, "doc_type_basis": basis})
     return {"summary": f"{doc_type.replace('_', ' ').capitalize()}: {basis}"}
@@ -443,6 +443,11 @@ def st_screen(ctx: Ctx) -> dict[str, Any]:
     ctx.facts["duplicates"] = dup
     ctx.facts["bank"] = bank
     ctx.facts["ledger_findings"] += findings
+    with session_scope() as s:
+        rejected = ledger.rejected_before(s, ctx.facts, ctx.document_id)
+    if rejected:  # a reviewer's rejection sticks: re-runs and re-sent copies are rejected again
+        ctx.facts["rejected_before"] = rejected
+        ctx.facts["ledger_findings"].append("PREVIOUSLY_REJECTED")
     sender_txt = ""
     if ctx.envelope:  # risk-only: the email can add findings, never remove one
         with session_scope() as s:
@@ -472,6 +477,15 @@ def st_match(ctx: Ctx) -> dict[str, Any]:
         m, findings = ledger.match_po(
             s, ctx.facts, ctx.vendor_id, ctx.policy, ctx.exclude_document, ctx.po_override
         )
+        if m.get("po"):
+            cur, cur_findings = ledger.check_currency(s, ctx.facts, m["po"], ctx.ground_text)
+            m["currency"] = cur
+            if cur_findings:
+                m.setdefault("issues", []).append(
+                    {"reason": "CURRENCY_MISMATCH", "detail": cur["detail"]}
+                )
+                m["status"] = "issues"
+                findings = [*findings, *cur_findings]
     ctx.facts["match"] = m
     ctx.facts["ledger_findings"] += findings
     total = parse_money((ctx.facts["fields"].get("total") or {}).get("value"))
@@ -563,6 +577,8 @@ def execute(run_id: str) -> None:
         if envelope := (run.facts or {}).get("envelope"):
             ctx.envelope = dict(envelope)
             ctx.facts["envelope"] = dict(envelope)  # how this copy arrived (mailbox)
+        if approval := (run.facts or {}).get("second_approval"):
+            ctx.facts["second_approval"] = dict(approval)  # a named second approver signed off
         if override := (run.facts or {}).get("po_override"):
             ctx.po_override = dict(override)
             ctx.facts["po_override"] = dict(override)  # stays on the run's record

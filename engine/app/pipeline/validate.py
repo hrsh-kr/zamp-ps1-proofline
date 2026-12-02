@@ -367,7 +367,31 @@ def run_checks(
         )
 
     bg = _v(facts, "buyer_gstin")
-    if bg and india.normalize_gstin(bg) != india.normalize_gstin(company_gstin):
+    ours_on_page = india.normalize_gstin(company_gstin) in india.normalize_gstin(page_text)
+    if not bg and not ours_on_page:
+        # A GST tax invoice must show the recipient's GSTIN (CGST Rule 46); without it the input
+        # tax credit can't be claimed, and nothing on the page says the invoice is ours.
+        add(
+            Check(
+                "buyer",
+                "Addressed to us",
+                "fail",
+                f"No buyer GSTIN is printed, and our GSTIN ({company_gstin}) isn't on the page.",
+                "BUYER_GSTIN_MISSING",
+                ["buyer_gstin"],
+            )
+        )
+    elif not bg:
+        add(
+            Check(
+                "buyer",
+                "Addressed to us",
+                "pass",
+                f"Our GSTIN {company_gstin} is printed on the page.",
+                fields=["buyer_gstin"],
+            )
+        )
+    elif india.normalize_gstin(bg) != india.normalize_gstin(company_gstin):
         add(
             Check(
                 "buyer",
@@ -383,8 +407,8 @@ def run_checks(
             Check(
                 "buyer",
                 "Addressed to us",
-                "pass" if bg else "skip",
-                f"Billed to our GSTIN {company_gstin}." if bg else "No buyer GSTIN printed.",
+                "pass",
+                f"Billed to our GSTIN {company_gstin}.",
                 fields=["buyer_gstin"],
             )
         )
@@ -410,6 +434,29 @@ def run_checks(
             bad_lines.append(
                 f"line {i}: {qty} × {inr(rate)} = {inr(qty * rate)}, printed {inr(amt)}"
             )
+    # Quantities and totals must be positive. A negative "invoice" is a credit note in disguise,
+    # and posting one would hand back PO balance that has already been billed.
+    negatives = []
+    for i, ln in enumerate(lines, 1):
+        q = parse_int(ln["quantity"]["value"])
+        if q is not None and q <= 0:  # an unreadable quantity is LINE_VALUE_MISSING, not this
+            negatives.append(f"line {i} quantity is {q}")
+    for key, label in (("subtotal", "subtotal"), ("total", "total")):
+        amount = parse_money(_v(facts, key))
+        if amount is not None and amount <= 0:
+            negatives.append(f"the {label} is {inr(amount)}")
+    add(
+        Check(
+            "positive",
+            "Quantities and totals are positive",
+            "fail" if negatives else "pass",
+            "; ".join(negatives).capitalize() + "."
+            if negatives
+            else "Every quantity and the total are above zero.",
+            "NEGATIVE_AMOUNT" if negatives else None,
+            ["lines", "total"],
+        )
+    )
     if not lines:
         add(Check("lines", "Line items add up", "skip", "No line items read."))
     else:

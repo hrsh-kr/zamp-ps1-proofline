@@ -26,10 +26,12 @@ upload → intake → read (Qwen3-VL ‖ Textract) → classify → ground → a
   then checked against what's already been billed and received. That's how split billing gets caught.
 - **Fails safe.** Any error, timeout or missing check means hold, never approve. Posting re-reads
   the PO balance under a lock, so two invoices racing for the same balance can't both pass.
-- **A person answers the question.** Holds land on the Review page, grouped by who must answer. A "which PO?"
-  hold is answered on the run page: the reviewer picks one of the listed POs with a name and reason, every check
-  runs again, and the answer is recorded in the audit chain. Bank changes and duplicates can't be overridden in
-  the app.
+- **A person answers the question.** Holds land on the Review page, grouped by who must answer. A reviewer can
+  answer three ways, each with a name and reason recorded in the audit chain: pick one of the listed POs for a
+  "which PO?" hold; give the second approval for a hold that is only over the single-approver limit; or close
+  any hold as rejected. The first two run every check again, and nothing posts unless all pass. A rejection
+  sticks: a re-run or a re-sent copy of the same invoice is rejected again, quoting who rejected it and why.
+  Bank changes, duplicates and failed checks can't be approved in the app; they're fixed at the source.
 - **Invoices by email (simulated mailbox).** A CSV stands in for the company's mail connector, the way the
   seeded tables stand in for an ERP: we assume the mail client captures sender, display name, received time,
   subject and body. Each attachment is checked as an invoice, in received order. The sender is a **risk-only**
@@ -46,6 +48,10 @@ upload → intake → read (Qwen3-VL ‖ Textract) → classify → ground → a
   must verify. Each check only adds holds; when it doesn't apply (no words, no QR, unknown HSN) it adds nothing.
   **Mixed GST rates** (5% and 18% lines on one invoice) are recomputed line by line from the tax master; when
   the lines' HSNs aren't all known, the run holds as `TAX_NOT_VERIFIABLE` rather than calling it a mismatch.
+- **Basic sanity before money moves.** Every quantity and the total must be positive (a negative "invoice" is
+  a credit note in disguise), the invoice's currency must be its PO's (₹, Rs. and INR are the same; a "$" on
+  the printed total counts even if the reader said INR), and the invoice must show our GSTIN. The document
+  type comes from the title, so "as per our quotation" in the body doesn't make an invoice look like a quote.
 - **Every finding listed**, the most serious first, with a contrastive explanation ("held, not
   approved, because…") and the policy version used.
 
@@ -107,7 +113,7 @@ python3 eval/live_run.py                  # all 22 invoices through the live sta
 python3 eval/mailbox_run.py --reset       # the simulated mailbox: 11 emails, 13 attachments vs expected
 python3 eval/multipage_run.py             # 4 multi-page cases
 python3 eval/external_indian_gst.py fetch && python3 eval/external_indian_gst.py run   # 56 external invoices
-make check                                # lint + types + 135 tests (offline, no AWS cost)
+make check                                # lint + types + 172 tests (offline, no AWS cost)
 ```
 
 `POST /api/admin/reset-demo` (the "Reset demo data" button on the PO ledger page) restores the
@@ -140,6 +146,10 @@ different copies of the current files): 22/22 decisions with the expected reason
 median read 13.0 s, max 31.3 s, ≈ $0.013 per invoice. Output: `eval/out/live_run_prod_fresh_2026-12-02.txt`.
 Speed and cost figures come only from this run. (The earlier 18-invoice official run, before the GST cases and
 the carton-rate change, is kept in `eval/out/live_run_ec2_official.txt`.)
+
+**After the 3 Dec fixes** (prod, cached reads of the same files, so decisions only, not speed or cost):
+22/22 and 288/288 fields, mailbox 13/13, multi-page 4/4, outside files as expected. Outputs:
+`eval/out/{live,mailbox,multipage,outside}_run_prod_2026-12-03.txt`.
 
 ## Beyond our own invoices
 
@@ -204,7 +214,13 @@ See doc 02 §34. In short:
 - **Reviewer identity isn't authenticated.** Everyone shares one demo login, so the name on a chosen PO is
   self-declared. A real deployment ties it to SSO roles and segregation of duties.
 - **Designed, not built:** n8n orchestration (the engine's in-process orchestrator runs the same stage list)
-  and real email intake (IMAP/SES). Both are in doc 02.
+  and real email intake (IMAP/SES), plus everything listed at the top of doc 02 ("Read this first"). The
+  edge-case table there (§29) has a Status column: only rows marked Built are built.
+- **Found in the 3 Dec audit, now fixed.** A strict review found three ways a bad invoice was approved: a
+  negative quantity (which also freed PO balance for a second bill of the same goods), an invoice in another
+  currency than its PO, and no buyer GSTIN on the page. All three now hold, as does the same goods re-billed
+  within a week against a different PO; each has a test (`engine/tests/test_guards.py`). The lesson: the demo
+  set and the tests came from the same generator, so cases it never produced went untested.
 - **The mailbox is simulated** (a CSV, not IMAP; doc 02 §B1). The From address is unauthenticated: SPF/DKIM
   aren't checked, so the sender check catches sloppy impersonation, not a spoofed exact domain. A billing
   platform or accountant sending for a vendor holds as "sender not on file": deliberately conservative.

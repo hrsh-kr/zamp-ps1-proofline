@@ -19,10 +19,11 @@ from app.master import (
     PostedInvoice,
     PurchaseOrder,
     ReceiptLine,
+    RejectedInvoice,
     Vendor,
     VendorBankAccount,
 )
-from app.pipeline import matching
+from app.pipeline import matching, normalize
 from app.pipeline.normalize import parse_date, parse_int, parse_money
 from app.policy import Policy, price_tolerance
 from app.taxpacks import india
@@ -38,6 +39,9 @@ BANK_NOTICE = re.compile(
     r"|\bbank\s+(details|account)\s+(have|has)\s+(been\s+)?changed",
     re.I,
 )
+
+
+SAME_GOODS_OTHER_PO_DAYS = 7  # same lines and total on another PO within this: possible duplicate
 
 
 def _value(facts: dict[str, Any], name: str) -> str | None:
@@ -193,14 +197,23 @@ def screen(
                 dup = {"verdict": verdict, "candidates": cands, "trusted": trusted_keys}
                 findings.append("DUPLICATE" if same_amount else "INVOICE_NUMBER_REUSED")
                 break
-            # A different explicit PO means a separate purchase, however similar it looks.
-            if (
+            # A different explicit PO usually means a separate purchase (a repeat order bills the
+            # same lines again). Not when the same lines and total come within a week: the same
+            # goods quoted against another open PO is how a double payment gets through.
+            other_po = bool(
                 po
                 and p.po_number
                 and matching.norm_invoice_number(po) != matching.norm_invoice_number(p.po_number)
+            )
+            if other_po and not (
+                total is not None
+                and p.total == total
+                and fp
+                and p.line_fingerprint == fp
+                and gap <= SAME_GOODS_OTHER_PO_DAYS
             ):
                 continue
-            signals, score = [], 0.0
+            signals, score = (["a different PO quoted"] if other_po else []), 0.0
             if total is not None and p.total == total:
                 score += 0.4
                 signals.append("same total")
@@ -379,6 +392,17 @@ def _evaluate(
                 }
             )
             continue
+        if ln["qty"] <= 0:
+            rows.append(
+                {"invoice_line": ln["index"], "description": ln["description"], "matched": False}
+            )
+            issues.append(
+                {
+                    "reason": "NEGATIVE_AMOUNT",
+                    "detail": f"Line {ln['index']} bills a quantity of {ln['qty']}; only positive quantities are billed against {po.number}.",
+                }
+            )
+            continue
         billed = _billed(session, pl.id, exclude)
         received = _received(session, pl.id)
         qty = ln["qty"]
@@ -426,6 +450,77 @@ def _evaluate(
                 }
             )
     return {"rows": rows, "issues": issues, "fits": not issues}
+
+
+def rejected_before(
+    session: Session, facts: dict[str, Any], document_id: str
+) -> dict[str, Any] | None:
+    """A reviewer's earlier rejection of this file, or of this invoice (vendor GSTIN + number)."""
+    gstin = india.normalize_gstin(_value(facts, "vendor_gstin") or "")
+    norm = matching.norm_invoice_number(_value(facts, "invoice_number") or "")
+    cond = RejectedInvoice.document_id == document_id
+    if gstin and norm:
+        cond = cond | (
+            (RejectedInvoice.vendor_gstin == gstin) & (RejectedInvoice.invoice_number_norm == norm)
+        )
+    row = session.scalar(select(RejectedInvoice).where(cond).order_by(RejectedInvoice.id.desc()))
+    if row is None:
+        return None
+    return {
+        "reviewer": row.reviewer,
+        "reason": row.reason,
+        "at": row.at.isoformat(),
+        "invoice_number": row.invoice_number,
+        "run_id": row.run_id,
+    }
+
+
+def check_currency(
+    session: Session, facts: dict[str, Any], po_number: str, page_text: str = ""
+) -> tuple[dict[str, Any], list[str]]:
+    """The invoice's currency against the PO's. Read from the currency field, else from a
+    foreign mark printed in the total or subtotal ("$1,250.00"), else from the page text."""
+    po = session.scalar(select(PurchaseOrder).where(PurchaseOrder.number == po_number))
+    expected = (po.currency if po else "INR").upper()
+    field = facts["fields"].get("currency") or {}
+    seen: list[tuple[str, str]] = []  # (currency, where it was read)
+    if normalize.norm_currency(field.get("value")):
+        seen.append(
+            (
+                str(normalize.norm_currency(field.get("value"))),
+                "the currency printed on the invoice",
+            )
+        )
+    for key in ("total", "subtotal"):
+        f = facts["fields"].get(key) or {}
+        mark = normalize.currency_in_amount(f.get("source_text")) or normalize.currency_in_amount(
+            f.get("value")
+        )
+        if mark:
+            seen.append((mark, f"the {key} as printed"))
+    if not seen and normalize.currency_in_amount(page_text):
+        seen.append((str(normalize.currency_in_amount(page_text)), "a currency mark on the page"))
+    # Any reading that differs from the PO holds: a reader defaulting to INR mustn't hide a "$".
+    found, basis = next(((c, w) for c, w in seen if c != expected), seen[0] if seen else (None, ""))
+    if found is None:
+        return {
+            "status": "assumed",
+            "expected": expected,
+            "detail": f"No currency printed; amounts are taken in the PO's currency ({expected}).",
+        }, []
+    if found != expected:
+        return {
+            "status": "mismatch",
+            "expected": expected,
+            "found": found,
+            "detail": f"the invoice is in {found} ({basis}) but {po_number} is in {expected}.",
+        }, ["CURRENCY_MISMATCH"]
+    return {
+        "status": "match",
+        "expected": expected,
+        "found": found,
+        "detail": f"{found}, as on {po_number}.",
+    }, []
 
 
 def match_po(
@@ -569,6 +664,13 @@ def post(
             "detail": f"{number} is already posted for this vendor.",
         }
 
+    total = parse_money(_value(facts, "total"))
+    if any(r["this_qty"] <= 0 for r in rows) or total is None or total <= 0:
+        return {
+            "posted": False,
+            "reason": "NEGATIVE_AMOUNT",
+            "detail": "A quantity or the total isn't positive, so nothing is posted.",
+        }
     for r in rows:
         billed_now = _billed(session, r["po_line_id"], exclude)
         if r["this_qty"] > r["ordered"] - billed_now:

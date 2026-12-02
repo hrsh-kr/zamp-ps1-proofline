@@ -7,7 +7,7 @@ import time
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
@@ -17,9 +17,11 @@ from sqlalchemy import select
 
 from app import events
 from app.db import session_scope
+from app.master import RejectedInvoice
 from app.models import Document, Event, Run
-from app.pipeline import runner
+from app.pipeline import matching, runner
 from app.storage import page_png
+from app.taxpacks import india
 
 router = APIRouter(tags=["runs"])
 
@@ -45,6 +47,7 @@ class RunSummary(BaseModel):
     owner: str | None = None
     replay: bool = False
     channel: str | None = None
+    resolution: dict[str, Any] | None = None
     cost_usd: Decimal
     latency_ms: int
     created_at: datetime
@@ -88,6 +91,7 @@ def _summary(run: Run, doc: Document) -> dict[str, Any]:
         "owner": (run.facts.get("decision") or {}).get("owner"),
         "replay": bool((run.facts.get("reader") or {}).get("cached")),
         "channel": (run.facts.get("envelope") or {}).get("channel"),
+        "resolution": run.facts.get("resolution"),
         "cost_usd": run.cost_usd,
         "latency_ms": run.latency_ms,
         "created_at": run.created_at,
@@ -192,6 +196,75 @@ def choose_po(run_id: str, body: ChoosePo, background: BackgroundTasks) -> RunCr
     return RunCreated(run_id=new_id)
 
 
+class Resolve(BaseModel):
+    action: Literal["reject", "second_approval"]
+    reviewer: str = Field(min_length=1, max_length=80)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+@router.post("/runs/{run_id}/resolve", response_model=RunCreated, status_code=201)
+def resolve(run_id: str, body: Resolve, background: BackgroundTasks) -> RunCreated:
+    """A reviewer closes a hold. Two answers, both recorded in the audit chain:
+
+    - reject: any hold can be closed as rejected (the vendor is told why). Nothing posts.
+    - second_approval: only for a hold whose sole finding is NEEDS_SECOND_APPROVER. Every check runs
+      again with the second approval on record; it posts only if the whole decision is approve.
+
+    Nothing else can be overridden here: a bank change, a duplicate or a failed check is fixed at
+    the source (the vendor, the master data) and the invoice is run again.
+    """
+    reviewer, reason = body.reviewer.strip(), body.reason.strip()
+    if not reviewer or not reason:
+        raise HTTPException(422, "Give your name and a reason.")
+    with session_scope() as s:
+        old = s.get(Run, run_id)
+        if old is None:
+            raise HTTPException(404, "Run not found")
+        if old.status != "done" or old.outcome != "hold":
+            raise HTTPException(409, "Only a held invoice can be resolved.")
+        if (old.facts or {}).get("resolution"):
+            raise HTTPException(409, "This hold has already been resolved.")
+        record = {
+            "action": body.action,
+            "reviewer": reviewer,
+            "reason": reason,
+            "at": datetime.now(UTC).isoformat(timespec="seconds"),
+            "answers_run": old.id,
+        }
+        if body.action == "second_approval" and (old.reasons or []) != ["NEEDS_SECOND_APPROVER"]:
+            raise HTTPException(
+                409, "A second approval only answers a hold for being over the approval limit."
+            )
+        old.facts = {**(old.facts or {}), "resolution": record}
+        if body.action == "reject":
+            fields = (old.facts or {}).get("fields") or {}
+            number = str((fields.get("invoice_number") or {}).get("value") or "")
+            s.add(
+                RejectedInvoice(
+                    document_id=old.document_id,
+                    vendor_gstin=india.normalize_gstin(
+                        str((fields.get("vendor_gstin") or {}).get("value") or "")
+                    ),
+                    invoice_number=number,
+                    invoice_number_norm=matching.norm_invoice_number(number),
+                    run_id=old.id,
+                    reviewer=reviewer,
+                    reason=reason,
+                )
+            )
+            events.append(
+                s, old.id, "override", "recorded", {"kind": "rejected_by_reviewer", **record}
+            )
+            return RunCreated(run_id=old.id)
+        new = Run(document_id=old.document_id, rerun_of=old.id, facts={"second_approval": record})
+        s.add(new)
+        s.flush()
+        new_id = new.id
+        events.append(s, new_id, "override", "recorded", {"kind": "second_approval", **record})
+    background.add_task(runner.execute, new_id)
+    return RunCreated(run_id=new_id)
+
+
 @router.get("/runs", response_model=list[RunSummary])
 def list_runs(limit: int = 50) -> list[dict[str, Any]]:
     with session_scope() as s:
@@ -223,7 +296,11 @@ def review_queue() -> list[dict[str, Any]]:
             number, gstin = _field(r, "invoice_number"), _field(r, "vendor_gstin")
             key = ("invoice", gstin.upper(), number.upper()) if number and gstin else ("file", d.id)
             latest[key] = (r, d)
-        held = [(r, d) for r, d in latest.values() if r.outcome == "hold"]
+        held = [
+            (r, d)
+            for r, d in latest.values()
+            if r.outcome == "hold" and not (r.facts or {}).get("resolution")
+        ]
         held.sort(key=lambda rd: rd[0].created_at)  # oldest first: it has waited longest
         return [_summary(r, d) for r, d in held]
 

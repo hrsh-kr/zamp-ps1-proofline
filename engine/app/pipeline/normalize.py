@@ -7,6 +7,47 @@ from decimal import Decimal, InvalidOperation
 _MONEY_JUNK = re.compile(r"(?i)(inr|rs\.?|₹|\$|usd)|/-\s*$|[,\s]")  # "/-" closes Indian amounts
 
 
+_CURRENCY_ALIASES = {
+    "INR": "INR",
+    "₹": "INR",
+    "RS": "INR",
+    "RS.": "INR",
+    "RUPEE": "INR",
+    "RUPEES": "INR",
+    "INDIAN RUPEE": "INR",
+    "INDIAN RUPEES": "INR",
+    "USD": "USD",
+    "$": "USD",
+    "US$": "USD",
+    "US DOLLAR": "USD",
+    "US DOLLARS": "USD",
+    "EUR": "EUR",
+    "€": "EUR",
+    "EURO": "EUR",
+    "EUROS": "EUR",
+    "GBP": "GBP",
+    "£": "GBP",
+}
+# Currency marks inside a printed amount ("$1,250.00", "USD 1,250"). Rupee marks are left out:
+# they're the default and never conflict with an INR PO.
+_FOREIGN_MARK = re.compile(r"(?i)(US\$|\bUSD\b|\bEUR\b|€|£|\bGBP\b|(?<![A-Z₹])\$)")
+
+
+def norm_currency(raw: str | None) -> str | None:
+    """'₹', 'Rs.', 'INR', 'rupees' → 'INR'; '$', 'US$' → 'USD'. Unknown text is kept as an
+    upper-case code, so it can never silently equal the PO's currency."""
+    if not raw or not str(raw).strip():
+        return None
+    key = " ".join(str(raw).strip().upper().split())
+    return _CURRENCY_ALIASES.get(key, key)
+
+
+def currency_in_amount(raw: str | None) -> str | None:
+    """A foreign currency printed inside an amount, else None."""
+    m = _FOREIGN_MARK.search(raw or "")
+    return norm_currency(m.group(1)) if m else None
+
+
 def parse_money(raw: str | None) -> Decimal | None:
     """'₹ 1,00,000.50' → Decimal('100000.50'). Handles Indian and Western digit grouping."""
     if raw is None:

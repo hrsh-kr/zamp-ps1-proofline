@@ -136,3 +136,20 @@ class PolicyVersion(Base):
     yaml: Mapped[str] = mapped_column(Text)
     author: Mapped[str] = mapped_column(String(64), default="system")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class RejectedInvoice(Base):
+    """A reviewer closed a hold as rejected. Sticky: a re-run of the same file, or another copy of
+    the same invoice (vendor GSTIN + invoice number), is rejected again with who and why."""
+
+    __tablename__ = "rejected_invoices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    document_id: Mapped[str] = mapped_column(String(32), index=True)
+    vendor_gstin: Mapped[str] = mapped_column(String(15), default="", index=True)
+    invoice_number_norm: Mapped[str] = mapped_column(String(64), default="", index=True)
+    invoice_number: Mapped[str] = mapped_column(String(64), default="")
+    run_id: Mapped[str] = mapped_column(String(32))
+    reviewer: Mapped[str] = mapped_column(String(80))
+    reason: Mapped[str] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))

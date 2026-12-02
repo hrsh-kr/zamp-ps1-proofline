@@ -19,6 +19,7 @@ from app.master import (
     PostedInvoice,
     PurchaseOrder,
     ReceiptLine,
+    RejectedInvoice,
     Vendor,
     VendorBankAccount,
     VendorSender,
@@ -122,6 +123,7 @@ def reset_demo(session: Session, keep_runs: bool = False) -> None:
     models: tuple[Any, ...] = (
         LedgerEntry,
         PostedInvoice,
+        RejectedInvoice,
         ReceiptLine,
         POLine,
         PurchaseOrder,

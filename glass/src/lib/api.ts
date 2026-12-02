@@ -13,6 +13,14 @@ export interface Health {
 
 export type Outcome = "approve" | "hold" | "reject" | "route";
 
+export interface Resolution {
+  action: "reject" | "second_approval";
+  reviewer: string;
+  reason: string;
+  at: string;
+  answers_run: string;
+}
+
 /** Mirrors engine/app/api/runs.py. */
 export interface RunSummary {
   id: string;
@@ -29,6 +37,7 @@ export interface RunSummary {
   owner?: string | null;
   replay?: boolean;
   channel?: string | null;
+  resolution?: Resolution | null;
   cost_usd: string;
   latency_ms: number;
   created_at: string;
@@ -150,6 +159,8 @@ export interface Facts {
     override_not_applied?: string;
   };
   po_override?: { po: string; reviewer: string; reason: string; at: string; answers_run: string };
+  resolution?: Resolution;
+  second_approval?: Resolution;
   envelope?: {
     message_id: string;
     received_at?: string;
@@ -291,6 +302,22 @@ export async function choosePo(runId: string, po: string, reviewer: string, reas
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ po, reviewer, reason }),
+    }),
+  );
+  return ((await res.json()) as { run_id: string }).run_id;
+}
+
+export async function resolveRun(
+  runId: string,
+  action: Resolution["action"],
+  reviewer: string,
+  reason: string,
+): Promise<string> {
+  const res = await check(
+    await fetch(`/api/runs/${runId}/resolve`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, reviewer, reason }),
     }),
   );
   return ((await res.json()) as { run_id: string }).run_id;

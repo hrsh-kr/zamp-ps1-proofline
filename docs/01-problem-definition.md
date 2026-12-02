@@ -277,6 +277,12 @@ This one metric captures both halves of the job: the buyer's goal (fewer human t
 
 ### 8.2 Non-technical KPIs (outcome: what the buyer and users feel)
 
+> **Where these stand (3 Dec):** B1–B5 are measured on the 22 self-made demo invoices (Scorecard; 0 wrong
+> approvals there, plus three wrong approvals found by the 3 Dec audit on cases the demo set didn't contain, now
+> fixed). **B6 and B11 were never measured**: no user test with AP staff was run. **T15 is partly met** (account
+> numbers are masked in the UI; stored in plain text; no permissioned reveal). **T16 is not built** (one shared
+> login, no roles). These targets stay as the plan for a pilot.
+
 | # | KPI | Definition | Target on our eval set | Industry reference |
 |---|---|---|---|---|
 | B1 | **Wrong approvals** (hard gate) | Invoices approved that ground truth says should be held or rejected | **0** | Duplicate/erroneous payments: 0.8–2% of disbursements (APQC) |

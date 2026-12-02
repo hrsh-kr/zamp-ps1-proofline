@@ -61,3 +61,9 @@ export function mask(name: string, value: string | null): string | null {
   if (!value || name !== "bank_account") return value;
   return value.length > 4 ? `•••• ${value.slice(-4)}` : value;
 }
+
+/** "Held: bank details don't match…" → "Bank details don't match…" (the reason without its verdict). */
+export function reasonText(headline: string): string {
+  const rest = headline.split(": ").slice(1).join(": ") || headline;
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}

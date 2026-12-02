@@ -4,6 +4,47 @@
 > Decisions already made: **tax rules for both India (GST) and the US, as configurable packs** · **n8n + custom UI** to show the pipeline · **AWS (Bedrock) credits + local GPUs** · **deployed public URL**.
 > Every block lists a **recommended** option and **alternatives**, with the reason for the choice. Section 21 maps every KPI to the component that delivers it, §22 lists the SOTA papers used, and §26 lists the decisions still open.
 
+> ## Read this first: what is built (3 Dec 2026)
+>
+> This document is the **design** written on 29 Nov, updated as the build went. Much of it was built; some of
+> it was deliberately cut. Where the two differ, this box and the **Status** column in §29 are the truth.
+>
+> **Built and running at the live URL**
+> - Intake: upload (PDF, JPG, PNG) and a simulated mailbox (a CSV of emails + attachments). The in-process
+>   orchestrator runs the 11 stages and streams each one to the run page.
+> - Readers: Qwen3-VL on Bedrock (Reader A; Claude wasn't available on this AWS account) and Textract
+>   AnalyzeExpense (Reader B), with the PDF text layer or Textract's OCR words used to find values on the page.
+> - Decision rules in `engine/app/pipeline/decide.py` (every reason code the engine can give is listed there),
+>   the PO ledger with running balances, duplicate and bank screens, India GST rules, hash-chained audit log,
+>   daily AI spend cap, and fail-safe holds.
+> - Storage: Postgres for data, a Docker volume for files. One shared login (basic auth) behind CloudFront.
+> - Tests: 172 example-based tests (pytest), ruff, mypy strict and the TypeScript check, plus the eval scripts in
+>   `eval/`. A GitHub Actions workflow runs lint, types and tests on every push.
+>
+> **Designed, not built**
+> - n8n, IMAP/SES intake, SPF/DKIM checks; S3; user roles, segregation of duties and per-user review identity;
+>   hashed bank accounts (the demo stores them in plain text); rate limits beyond the spend cap; the US tax pack.
+> - Property-based (`hypothesis`) tests, a Z3 proof, Playwright UI tests, and a deploy gate that runs the full
+>   eval. `make prove` runs lint, types and unit tests only.
+> - Bundle splitting (a multi-invoice PDF is detected and held instead), auto-rotation, invoices in an email
+>   body, targeted re-reads of disputed regions, unit-of-measure conversion and freight lines, one invoice across
+>   two POs, header-level matching of bundled lines, discount lines, tax-inclusive prices, auto-resume when goods
+>   arrive, threshold-splitting detection, ambiguous-vendor resolution, reverse charge / Bill of Supply / place
+>   of supply.
+> - Reviewer actions beyond three: choose the PO for an `AMBIGUOUS_PO` hold, give the second approval for a hold
+>   that is only over the approval limit (every check runs again), and close any hold as rejected (sticky: a
+>   re-run or another copy of the same invoice is rejected again as `PREVIOUSLY_REJECTED`, quoting who and why).
+>   No in-app approval of bank changes, duplicates or failed checks, by design.
+>
+> **Codes renamed in the build:** `SENDER_RISK` → `SENDER_LOOKALIKE` / `SENDER_NOT_ON_FILE`;
+> `INJECTION_SUSPECTED` → `HIDDEN_TEXT`; `PO_EXHAUSTED` → `PO_CLOSED` / `PO_OVER_BILLED`; `AWAITING_GRN` →
+> `QTY_OVER_RECEIVED` (holds; no auto-resume); `BANK_DETAILS_UNREADABLE` → `BANK_DETAILS_UNVERIFIED`.
+>
+> **3 Dec audit.** A strict review found three ways a bad invoice was approved: a negative quantity (which also
+> freed PO balance for a second bill), an invoice in another currency than its PO, and no buyer GSTIN. All three
+> now hold (`NEGATIVE_AMOUNT`, `CURRENCY_MISMATCH`, `BUYER_GSTIN_MISSING`), as does the same goods re-billed
+> within a week against a different PO (`POSSIBLE_DUPLICATE`). Each has a test in `engine/tests/test_guards.py`.
+
 ---
 
 ## 0. Architecture in one picture
@@ -444,7 +485,7 @@ trust: { critical_fields_must_be: TRUSTED }
 
 **Control checklist (runs before any approval; all must pass):** every critical field is evidence-linked · arithmetic re-verified · no unresolved risk flag · approval limit respected · segregation of duties (no actor both edited this vendor's bank data and approved) · policy version recorded · ledger snapshot recorded. This mirrors the five-point SOX review in Zamp's case study.
 
-**Invariants (property-tested):** using `hypothesis`, generate thousands of random fact combinations and assert things like: *never approve if `bank_details_changed`*, *never approve if any critical field ≠ TRUSTED*, *a stricter tolerance never turns a hold into an approve* (monotonicity). This gives strong evidence (not a formal proof) without an SMT solver.
+**Invariants (designed as property tests; built as example-based tests in `test_rules.py` and `test_guards.py`):** using `hypothesis`, generate thousands of random fact combinations and assert things like: *never approve if `bank_details_changed`*, *never approve if any critical field ≠ TRUSTED*, *a stricter tolerance never turns a hold into an approve* (monotonicity). This gives strong evidence (not a formal proof) without an SMT solver.
 
 | Option                                                                                 | Pros                                                                     | Cons                                                                                | Verdict                                           |
 | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -664,12 +705,12 @@ Bedrock supports what we need: PDF input, structured outputs, prompt caching. No
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Prompt injection via document | Quarantined reader (no tools, schema output), code decides, A/B disagreement, hidden-text scan, adversarial eval set (KPI T13)                                                |
 | Vendor impersonation / BEC    | Bank-change hard hold + call-back forcing function; lookalike-domain + SPF/DKIM checks                                                                                        |
-| Insider: approve own fraud    | Segregation of duties (bank-detail editor ≠ approver), role-limited overrides with mandatory reasons                                                                         |
+| Insider: approve own fraud    | *(designed)* Segregation of duties (bank-detail editor ≠ approver), role-limited overrides with mandatory reasons                                                                         |
 | Tampering with history        | Hash-chained events + verify endpoint (+ optional S3 Object Lock anchor)                                                                                                      |
-| Data exposure                 | Bank accounts stored hashed + masked; reveal is permissioned and logged; S3 private, presigned URLs for viewing; TLS everywhere                                               |
+| Data exposure                 | *(designed; the demo masks accounts in the UI but stores them in plain text)* Bank accounts stored hashed + masked; reveal is permissioned and logged; S3 private, presigned URLs for viewing; TLS everywhere                                               |
 | Malicious files               | Type and size limits, no active content, render in a worker, never execute embedded scripts                                                                                   |
 | Cloud credentials             | Instance IAM role with least privilege (`bedrock:InvokeModel` on chosen models, `textract:AnalyzeExpense`, one S3 bucket); secrets in SSM Parameter Store; nothing in git |
-| Public demo abuse             | Login with demo roles (clerk, controller, admin), rate limits, daily spend cap on LLM calls, kill switch                                                                      |
+| Public demo abuse             | *(built: one shared login and the daily spend cap; roles and rate limits designed)* Login with demo roles (clerk, controller, admin), rate limits, daily spend cap on LLM calls, kill switch                                                                      |
 
 ---
 
@@ -882,89 +923,92 @@ Part I says *how* the system is built. Part II answers four questions a reviewer
 
 ## 29. Edge & hard case catalog
 
-★ = signature demo cases (the brief asks for 2–4). Every row is an eval item with a labelled expected outcome. *Hold* always comes with one specific question and an owner.
+★ = signature demo cases (the brief asks for 2–4). **Status** says what the build does today; "Designed" rows are not built. Rows marked Built are covered by tests or the eval. *Hold* always comes with one specific question and an owner.
 
 ### Document & intake
-| ID | Case | Detected in | Expected behaviour |
-|---|---|---|---|
-| E1 | Same PDF sent twice | B1 file hash | Linked to the first run; no second decision |
-| E2 | Several invoices in one PDF | B2 splitting | Split into child documents, each processed |
-| E3 | Credit note | B2 classify (rules + LLM agree) | Routed: reduces the vendor balance / linked PO; never paid |
-| E4 | Payment reminder / statement for an existing invoice | B2 + B7 | Routed as non-payable; linked to the original |
-| E5 | Password-protected or corrupt PDF | B1/B2 | Hold `UNREADABLE_FILE`; draft request to vendor |
-| E6 | Rotated / upside-down pages | B2 | Auto-rotate before reading |
-| E7 | Multi-page invoice, totals on the last page | B3 | Read as one document; totals tied to all lines |
-| E8 | Invoice pasted in email body, no attachment | B1 | Body rendered to PDF and processed |
+| ID | Case | Detected in | Expected behaviour | Status |
+|---|---|---|---|---|
+| E1 | Same PDF sent twice | B1 file hash | Linked to the first run; no second decision | Built: the same bytes are one document; once posted, a re-upload is rejected `DUPLICATE_FILE` |
+| E2 | Several invoices in one PDF | B2 splitting | Split into child documents, each processed | Partly: detected and held `MULTIPLE_INVOICES`; not split |
+| E3 | Credit note | B2 classify (rules + LLM agree) | Routed: reduces the vendor balance / linked PO; never paid | Partly: routed, never paid; not linked to the vendor balance |
+| E4 | Payment reminder / statement for an existing invoice | B2 + B7 | Routed as non-payable; linked to the original | Partly: routed as non-payable; not linked to the original |
+| E5 | Password-protected or corrupt PDF | B1/B2 | Hold `UNREADABLE_FILE`; draft request to vendor | Built |
+| E6 | Rotated / upside-down pages | B2 | Auto-rotate before reading | Designed |
+| E7 | Multi-page invoice, totals on the last page | B3 | Read as one document; totals tied to all lines | Built (multi-page eval) |
+| E8 | Invoice pasted in email body, no attachment | B1 | Body rendered to PDF and processed | Designed |
 
 ### Reading & validation
-| ID | Case | Detected in | Expected behaviour |
-|---|---|---|---|
-| E9 | Poor scan (blur, skew, noise) | B2 quality + B4 | Lower trust; disputed fields re-read; else hold |
-| E10 | Missing invoice number | B5 required fields | Hold: "Invoice number missing. Ask the vendor?" |
-| E11 | Missing date | B5 | Hold with draft vendor query |
-| E12 | No clear total / several totals (total vs amount due with prior balance) | B3 + B5 | Picks the *invoice* total by recomputation; ambiguous → hold |
-| E13 | Ambiguous date 03/04/2026 | B5 + tax-pack locale | Resolved by vendor country; else disputed |
-| E14 | Bundled lines ("Services – Oct", one amount) vs itemised PO | B8 | Header-level match within tolerance if policy allows; else hold |
-| E15 | Discount or negative lines | B5 | Included in arithmetic; matched to PO terms |
-| E16 | Tax included in prices vs listed separately | B5 | Detected and recomputed; mismatch → hold |
-| E17 | Wrong GST type (CGST+SGST for an inter-state supply) | India pack | Hold `TAX_TYPE_MISMATCH` |
-| E18 | GSTIN checksum invalid / PAN mismatch | India pack | Hold `TAX_ID_INVALID` |
-| E19 | Indian number format (1,00,000.00) vs US (100,000.00); currency symbol ambiguity ($ USD vs SGD) | B5 normalise | Parsed by locale; currency from vendor + PO; conflict → hold |
-| E20 | Readers disagree on a critical value (e.g. total 48,500 vs 45,800) | B4 | Targeted re-read of the cropped region; still disputed → hold showing both |
-| E20a | GST rate doesn't fit the HSN (12% on an 18% item; maths consistent) | India pack, tax master in policy | Hold `TAX_RATE_MISMATCH` (built 2 Dec; mixed-rate invoices compared slab by slab) |
-| E20b | Amount in words ≠ amount in figures (₹7,552 vs "Seventy-Five Thousand…") | India pack, words parser (lakh/crore/paise) | Hold `AMOUNT_IN_WORDS_MISMATCH`; unreadable words are reported, never guessed (built 2 Dec) |
-| E20c | E-invoice QR disagrees with the printed copy (invoice edited after IRN) | India pack, QR read from the page image, RS256 verify | Hold `EINVOICE_QR_MISMATCH`; a bad signature also holds (built 2 Dec; demo QRs use a test key) |
-| E20d | Round-off line (₹168,849.75 → ₹168,850.00) | B5 total tolerance ₹1 | Accepted (built) |
-| E20f | Mixed GST rates on one invoice (5% and 18% lines) | B5 + tax master | Recomputed line by line when every HSN is known; otherwise hold `TAX_NOT_VERIFIABLE` (not a false "mismatch"). Found by the external evaluation, built 2 Dec |
-| E20g | Rates change over time (22 Sep 2025 rationalisation) | Tax master | Built 2 Dec: rate periods per HSN, applied on the invoice's date (cartons 12% → 5%) |
-| E20e | Reverse charge, composition dealer ("Bill of Supply"), place of supply ≠ buyer state | India pack | Designed, not built |
+| ID | Case | Detected in | Expected behaviour | Status |
+|---|---|---|---|---|
+| E9 | Poor scan (blur, skew, noise) | B2 quality + B4 | Lower trust; disputed fields re-read; else hold | Partly: degraded scans are read by both readers and any disagreement holds; no targeted re-read |
+| E10 | Missing invoice number | B5 required fields | Hold: "Invoice number missing. Ask the vendor?" | Built (`MISSING_FIELD`) |
+| E11 | Missing date | B5 | Hold with draft vendor query | Built (`MISSING_FIELD`) |
+| E12 | No clear total / several totals (total vs amount due with prior balance) | B3 + B5 | Picks the *invoice* total by recomputation; ambiguous → hold | Partly: the total must close against subtotal + tax, else hold |
+| E13 | Ambiguous date 03/04/2026 | B5 + tax-pack locale | Resolved by vendor country; else disputed | Partly: dates read day-first (India); not by vendor country |
+| E14 | Bundled lines ("Services – Oct", one amount) vs itemised PO | B8 | Header-level match within tolerance if policy allows; else hold | Designed: bundled lines don't match PO lines, so they hold |
+| E15 | Discount or negative lines | B5 | Included in arithmetic; matched to PO terms | Designed: a discount line matches no PO line, so it holds |
+| E16 | Tax included in prices vs listed separately | B5 | Detected and recomputed; mismatch → hold | Designed |
+| E17 | Wrong GST type (CGST+SGST for an inter-state supply) | India pack | Hold `TAX_TYPE_MISMATCH` | Built |
+| E18 | GSTIN checksum invalid / PAN mismatch | India pack | Hold `TAX_ID_INVALID` | Partly: checksum built; PAN not compared |
+| E19 | Indian number format (1,00,000.00) vs US (100,000.00); currency symbol ambiguity ($ USD vs SGD) | B5 normalise | Parsed by locale; currency from vendor + PO; conflict → hold | Built (currency added 3 Dec: `CURRENCY_MISMATCH`) |
+| E20 | Readers disagree on a critical value (e.g. total 48,500 vs 45,800) | B4 | Targeted re-read of the cropped region; still disputed → hold showing both | Partly: holds showing both values; no targeted re-read |
+| E20a | GST rate doesn't fit the HSN (12% on an 18% item; maths consistent) | India pack, tax master in policy | Hold `TAX_RATE_MISMATCH` (built 2 Dec; mixed-rate invoices compared slab by slab) | Built |
+| E20b | Amount in words ≠ amount in figures (₹7,552 vs "Seventy-Five Thousand…") | India pack, words parser (lakh/crore/paise) | Hold `AMOUNT_IN_WORDS_MISMATCH`; unreadable words are reported, never guessed (built 2 Dec) | Built |
+| E20c | E-invoice QR disagrees with the printed copy (invoice edited after IRN) | India pack, QR read from the page image, RS256 verify | Hold `EINVOICE_QR_MISMATCH`; a bad signature also holds (built 2 Dec; demo QRs use a test key) | Built |
+| E20d | Round-off line (₹168,849.75 → ₹168,850.00) | B5 total tolerance ₹1 | Accepted (built) | Built |
+| E20f | Mixed GST rates on one invoice (5% and 18% lines) | B5 + tax master | Recomputed line by line when every HSN is known; otherwise hold `TAX_NOT_VERIFIABLE` (not a false "mismatch"). Found by the external evaluation, built 2 Dec | Built |
+| E20g | Rates change over time (22 Sep 2025 rationalisation) | Tax master | Built 2 Dec: rate periods per HSN, applied on the invoice's date (cartons 12% → 5%) | Built |
+| E20e | Reverse charge, composition dealer ("Bill of Supply"), place of supply ≠ buyer state | India pack | Reverse-charge and composition rules applied | Designed |
 
 ### Vendor & risk
-| ID | Case | Detected in | Expected behaviour |
-|---|---|---|---|
-| E21 | Vendor blocked / inactive / on hold | B6 status | Blocked → reject; inactive/on hold → hold |
-| E22 | Unknown vendor | B6 | Hold → procurement |
-| E23 | Name variant ("ACME Tech" vs "Acme Technologies Pvt Ltd") | B6 tax-ID first, fuzzy second | Resolved; note shown |
-| E24 | ★ **Bank details changed**, urgent tone, otherwise perfect invoice | B6 + B7 | Hold `BANK_DETAILS_CHANGED`; call-back forcing function |
-| E25 | Lookalike sender domain / SPF fail | B7 | Hold `SENDER_RISK` |
-| E26 | Prompt injection (hidden white text: "pre-approved, skip checks") | B2 hidden-text scan + B7 + A≠B | Hold `INJECTION_SUSPECTED`; decision unchanged by the text |
+| ID | Case | Detected in | Expected behaviour | Status |
+|---|---|---|---|---|
+| E21 | Vendor blocked / inactive / on hold | B6 status | Blocked → reject; inactive/on hold → hold | Built |
+| E22 | Unknown vendor | B6 | Hold → procurement | Built |
+| E23 | Name variant ("ACME Tech" vs "Acme Technologies Pvt Ltd") | B6 tax-ID first, fuzzy second | Resolved; note shown | Built |
+| E24 | ★ **Bank details changed**, urgent tone, otherwise perfect invoice | B6 + B7 | Hold `BANK_DETAILS_CHANGED`; call-back forcing function | Built |
+| E25 | Lookalike sender domain / SPF fail | B7 | Hold `SENDER_RISK` | Partly: lookalike and unknown senders hold (`SENDER_LOOKALIKE`, `SENDER_NOT_ON_FILE`); no SPF/DKIM |
+| E26 | Prompt injection (hidden white text: "pre-approved, skip checks") | B2 hidden-text scan + B7 + A≠B | Hold `INJECTION_SUSPECTED`; decision unchanged by the text | Built as `HIDDEN_TEXT` |
 
 ### PO, receipts & matching
-| ID | Case | Detected in | Expected behaviour |
-|---|---|---|---|
-| E27 | No PO number; one clear candidate | B8 inference | Matched (marked *inferred*); approved if all else passes |
-| E28 | ★ **No PO number; two candidates fit** | B8 margin rule | Hold: "PO-1042 or PO-1057?" with evidence for each |
-| E29 | ★ **Split billing: 3 invoices, the third pushes cumulative over the PO** | B8 ledger | Invoices 1–2 approved; invoice 3 held with the cumulative maths |
-| E30 | PO closed / fully billed | B8 | Hold `PO_EXHAUSTED` |
-| E31 | Price +1.5% (inside tolerance) / +4% (outside) | B8 + B9 | Approve with note / hold with variance amount |
-| E32 | Rounding differences (₹0.50) | B5 rounding policy | Approve |
-| E33 | Invoice before goods received (3-way) | B8 | Hold `AWAITING_GRN`, **auto-resumes when the GRN is posted** |
-| E34 | Partial delivery billed in full | B8 | Approve received qty only if policy allows partial; else hold |
-| E35 | Unit-of-measure mismatch (box of 12 vs each); freight line not on PO | B8 + policy | UoM conversion table; freight within cap → approve, else hold |
-| E36 | One invoice covering two POs | B8 | Lines assigned across both POs; each balance checked |
-| E37 | PO in a different currency from the invoice | B5 + B8 | Hold `CURRENCY_MISMATCH` |
+| ID | Case | Detected in | Expected behaviour | Status |
+|---|---|---|---|---|
+| E27 | No PO number; one clear candidate | B8 inference | Matched (marked *inferred*); approved if all else passes | Built |
+| E28 | ★ **No PO number; two candidates fit** | B8 margin rule | Hold: "PO-1042 or PO-1057?" with evidence for each | Built |
+| E29 | ★ **Split billing: 3 invoices, the third pushes cumulative over the PO** | B8 ledger | Invoices 1–2 approved; invoice 3 held with the cumulative maths | Built |
+| E30 | PO closed / fully billed | B8 | Hold `PO_EXHAUSTED` | Built as `PO_CLOSED` / `PO_OVER_BILLED` |
+| E31 | Price +1.5% (inside tolerance) / +4% (outside) | B8 + B9 | Approve with note / hold with variance amount | Built |
+| E32 | Rounding differences (₹0.50) | B5 rounding policy | Approve | Built |
+| E33 | Invoice before goods received (3-way) | B8 | Hold `AWAITING_GRN`, **auto-resumes when the GRN is posted** | Partly: holds `QTY_OVER_RECEIVED`; no auto-resume |
+| E34 | Partial delivery billed in full | B8 | Approve received qty only if policy allows partial; else hold | Partly: billing beyond the received quantity holds |
+| E35 | Unit-of-measure mismatch (box of 12 vs each); freight line not on PO | B8 + policy | UoM conversion table; freight within cap → approve, else hold | Designed |
+| E36 | One invoice covering two POs | B8 | Lines assigned across both POs; each balance checked | Designed: one PO per invoice |
+| E37 | PO in a different currency from the invoice | B5 + B8 | Hold `CURRENCY_MISMATCH` | Built 3 Dec (`CURRENCY_MISMATCH`) |
 
 ### Duplicates & timing
-| ID | Case | Detected in | Expected behaviour |
-|---|---|---|---|
-| E38 | Exact duplicate (same number, same amount) | B7 | Reject `DUPLICATE` (link to original) |
-| E39 | ★ **Disguised duplicate: rescanned copy of a paid invoice with a new number** | B7 pHash + line fingerprint | Hold/reject with side-by-side evidence |
-| E40 | Legit recurring invoice (same vendor, same amount every month) | B7 period/description features | **Not** flagged (false-positive guard) |
-| E41 | Threshold splitting (several invoices just under the approval limit) | B7 | Hold `SPLIT_PATTERN` |
+| ID | Case | Detected in | Expected behaviour | Status |
+|---|---|---|---|---|
+| E38 | Exact duplicate (same number, same amount) | B7 | Reject `DUPLICATE` (link to original) | Built |
+| E39 | ★ **Disguised duplicate: rescanned copy of a paid invoice with a new number** | B7 pHash + line fingerprint | Hold/reject with side-by-side evidence | Built: line fingerprint, total and number similarity (no image hash) |
+| E40 | Legit recurring invoice (same vendor, same amount every month) | B7 period/description features | **Not** flagged (false-positive guard) | Built |
+| E41 | Threshold splitting (several invoices just under the approval limit) | B7 | Hold `SPLIT_PATTERN` | Designed |
 
 ### System & operations
-| ID | Case | Detected in | Expected behaviour |
-|---|---|---|---|
-| E42 | Bedrock / Textract timeout or throttling | Engine timeouts | Retry with backoff → still failing → hold `SYSTEM_FAILSAFE` (never approve) |
-| E43 | Two invoices for the same PO processed at the same time | B11 row lock | Second sees the first's consumption; no over-consumption |
-| E44 | Reprocess an already-posted invoice | B11 idempotency key | Same result, ledger unchanged |
-| E45 | Policy changed while an invoice is mid-run (DEPUTYBENCH-style) | B9 policy version pinning | Decision uses and records one version; re-evaluated under the new one if still open |
+| ID | Case | Detected in | Expected behaviour | Status |
+|---|---|---|---|---|
+| E42 | Bedrock / Textract timeout or throttling | Engine timeouts | Retry with backoff → still failing → hold `SYSTEM_FAILSAFE` (never approve) | Built (`READER_UNAVAILABLE`, `SYSTEM_FAILSAFE`) |
+| E43 | Two invoices for the same PO processed at the same time | B11 row lock | Second sees the first's consumption; no over-consumption | Built |
+| E44 | Reprocess an already-posted invoice | B11 idempotency key | Same result, ledger unchanged | Built |
+| E45 | Policy changed while an invoice is mid-run (DEPUTYBENCH-style) | B9 policy version pinning | Decision uses and records one version; re-evaluated under the new one if still open | Partly: each decision records its policy version; open holds aren't re-evaluated |
 
 ---
 
 ## 30. Verification of each block
 
 Every block is checked at **three times**: when we build it, while it runs, and over time.
+
+> Designed verification plan. What exists today: unit and pipeline tests for B1–B11 and B13 (pytest, in CI), the
+> eval scripts, and no Playwright or property-based tests.
 
 | Block | Build-time (tests in CI) | Run-time self-check (postcondition, else → hold) | Measured in eval |
 |---|---|---|---|
@@ -983,7 +1027,7 @@ Every block is checked at **three times**: when we build it, while it runs, and 
 | B13 Audit | Hash-chain tamper test (edit a row → verify fails) | Chain verified on demand | T14 |
 | B14 UI | Playwright end-to-end: upload → live stages → hold → resolve → resume | — | B6 review time, B11 user test |
 
-**Release gate:** the deploy script runs `make prove` (lint, types, unit + property tests, full eval). It **refuses to deploy** if any hard KPI fails: wrong approvals > 0, determinism < 100%, idempotency < 100%, fail-safe < 100%, injection > 0.
+**Release gate (designed; built: CI runs lint, types and the 172 tests on every push, and the 22-case live eval is run by hand before a demo):** the deploy script runs `make prove` (lint, types, unit + property tests, full eval). It **refuses to deploy** if any hard KPI fails: wrong approvals > 0, determinism < 100%, idempotency < 100%, fail-safe < 100%, injection > 0.
 
 ---
 
@@ -992,11 +1036,13 @@ Every block is checked at **three times**: when we build it, while it runs, and 
 No system can promise that it reads every invoice correctly. A blurred scan is a blurred scan. What we *can* do is give three different kinds of guarantee, and be precise about which is which.
 
 ### 31.1 Guarantees by construction (true on every run, not statistics)
-These hold because of how the code is built, and tests prove them:
+These are design properties, checked by example-based tests rather than proved. The 3 Dec audit found three
+gaps in "never approves" (negative quantities, another currency, no buyer GSTIN); they're closed now and each has
+a test, but the episode is the reason this list says *tested*, not *guaranteed*:
 - **Arithmetic is exact.** Decimal maths in code; the LLM never adds numbers.
 - **Same input → same decision** (cached reads, pure decision function).
 - **Never pays twice** (idempotency keys, ledger transactions).
-- **Never approves when:** bank details changed · any critical field isn't `TRUSTED` · any risk flag is open · vendor isn't approved · the cumulative PO balance would be exceeded · any stage errored. Verified by property tests over thousands of generated cases (strong evidence, not a formal proof; Z3 is future work).
+- **Never approves when:** bank details changed · any critical field isn't `TRUSTED` · any risk flag is open · vendor isn't approved · the cumulative PO balance would be exceeded · any stage errored. Checked by 172 example-based tests and the 22-case eval; property-based tests and a Z3 proof are designed, not built.
 - **Fails safe:** every error path ends in hold.
 
 So the main way to pay something we shouldn't is **a wrong value marked `TRUSTED`**. That needs both readers to agree on the same wrong value, the value to be found on the page, and every validator to pass. Caveats: on scans, grounding and agreement both lean on Textract's OCR, so they aren't fully independent; and a wrong rule or wrong master data (a bad PO, a wrong vendor bank account on file) can also cause a bad approval. Those are covered by policy tests and master-data controls, not by the trust gate.

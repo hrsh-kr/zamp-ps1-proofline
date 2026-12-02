@@ -35,7 +35,8 @@ def check(name: str, d: dict, expected: dict) -> list[str]:
 def main() -> None:
     expected = json.loads((OUT / "expected.json").read_text()) if (OUT / "expected.json").exists() else {}
     live_run._req("/api/admin/reset-demo?keep_runs=true", "POST")
-    for f in sorted(p for p in OUT.iterdir() if p.name != "expected.json"):
+    # Hidden files (e.g. macOS "._" copies) aren't test inputs.
+    for f in sorted(p for p in OUT.iterdir() if p.name != "expected.json" and not p.name.startswith(".")):
         try:
             d = live_run.wait(live_run.upload(f))
         except urllib.error.HTTPError as e:

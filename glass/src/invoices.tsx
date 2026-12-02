@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { EmptyState, Page, PrimaryButton, Section } from "./components/Page";
 import { Pill } from "./components/Pill";
 import { uploadInvoice, usePolling, type RunSummary } from "./lib/api";
-import { OUTCOME, money, relativeTime, seconds, usd } from "./lib/format";
+import { OUTCOME, money, reasonText, relativeTime, seconds, usd } from "./lib/format";
 import { SampleMenu } from "./samples";
 
 function useUpload() {
@@ -153,7 +153,19 @@ function RunsTable({ runs, loading }: { runs: RunSummary[]; loading: boolean }) 
                     <Loader2 className="size-3 animate-spin" aria-hidden /> Running
                   </Pill>
                 ) : r.outcome ? (
-                  <Pill tone={OUTCOME[r.outcome].tone}>{OUTCOME[r.outcome].label}</Pill>
+                  <>
+                    <Pill tone={OUTCOME[r.outcome].tone}>{OUTCOME[r.outcome].label}</Pill>
+                    {r.outcome !== "approve" && r.headline && (
+                      <div className="mt-1 max-w-[240px] text-[12px] leading-snug text-muted">
+                        {reasonText(r.headline)}
+                      </div>
+                    )}
+                    {r.resolution && (
+                      <div className="mt-0.5 text-[12px] text-muted">
+                        {r.resolution.action === "reject" ? "Closed as rejected" : "Second approval given"} by {r.resolution.reviewer}
+                      </div>
+                    )}
+                  </>
                 ) : (
                   "—"
                 )}

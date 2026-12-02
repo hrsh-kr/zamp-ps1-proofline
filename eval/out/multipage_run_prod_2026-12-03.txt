@@ -1,0 +1,8 @@
+Multi-page cases (eval/world/multipage.py)
+
+✓ mp_totals_last_page.pdf      want approve got approve lines 1/1  total 9440.00  
+✓ mp_lines_span_pages.pdf      want approve got approve lines 24/24  total 49737.00  
+✓ mp_invoice_and_challan.pdf   want approve got approve lines 1/1  total 32340.00  
+✓ mp_cover_letter_first.pdf    want approve got approve lines 1/1  total 9699.60  
+
+== 4/4 as expected

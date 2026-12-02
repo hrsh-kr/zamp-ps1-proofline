@@ -8,6 +8,7 @@ import { Duplicates, Findings, PoMatch, VendorBank } from "./runLedger";
 import { Pill } from "./components/Pill";
 import {
   choosePo,
+  resolveRun,
   rerun,
   useLiveRun,
   type Check,
@@ -107,6 +108,7 @@ function RunView({ run }: { run: RunDetail }) {
       </div>
 
       <Verdict run={run} currency={currency} />
+      <Resolve run={run} onDone={(id) => (id === run.id ? location.reload() : navigate(`/runs/${id}`))} />
 
       <div className="mt-8">
         {f.envelope && (
@@ -199,6 +201,64 @@ function RunView({ run }: { run: RunDetail }) {
   );
 }
 
+/** A reviewer answers a hold: close it as rejected (any hold), or give the second approval a hold
+ * over the approval limit needs. Bank changes, duplicates and failed checks can't be approved here. */
+function Resolve({ run, onDone }: { run: RunDetail; onDone: (runId: string) => void }) {
+  const [reviewer, setReviewer] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const r = run.facts.resolution;
+  if (r) {
+    return (
+      <div className="mt-3 rounded-xl border border-line bg-subtle px-4 py-3 text-[14px] text-ink">
+        <span className="eyebrow mr-2">{r.action === "reject" ? "Closed as rejected" : "Second approval given"}</span>
+        {r.reviewer} · {new Date(r.at).toLocaleString()} · “{r.reason}”
+      </div>
+    );
+  }
+  if (run.status !== "done" || run.outcome !== "hold") return null;
+  const canApprove = run.reasons.length === 1 && run.reasons[0] === "NEEDS_SECOND_APPROVER";
+  const ready = reviewer.trim() !== "" && reason.trim() !== "" && !busy;
+  const act = (action: "reject" | "second_approval") => {
+    if (!ready) return;
+    setBusy(true);
+    setError(null);
+    resolveRun(run.id, action, reviewer.trim(), reason.trim())
+      .then(onDone)
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : "Couldn't record the answer.");
+        setBusy(false);
+      });
+  };
+  return (
+    <div className="mt-3 rounded-xl border border-line px-4 py-3">
+      <div className="eyebrow mb-2">Resolve this hold</div>
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <input value={reviewer} onChange={(e) => setReviewer(e.target.value)} placeholder="Your name" aria-label="Your name" maxLength={80} className="rounded-lg border border-line-strong bg-page px-3 py-2 text-[14px] text-ink" />
+        <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="What you checked, or what the vendor said" aria-label="Reason" maxLength={500} className="rounded-lg border border-line-strong bg-page px-3 py-2 text-[14px] text-ink" />
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        {canApprove && (
+          <button type="button" disabled={!ready} onClick={() => act("second_approval")} className="inline-flex min-h-10 items-center rounded-full bg-ink px-4 text-sm text-white disabled:opacity-40">
+            Give second approval
+          </button>
+        )}
+        <button type="button" disabled={!ready} onClick={() => act("reject")} className="inline-flex min-h-10 items-center rounded-full border border-line-strong px-4 text-sm text-ink hover:bg-subtle disabled:opacity-40">
+          Close as rejected
+        </button>
+        <span className="text-[12px] text-muted">
+          {canApprove
+            ? "A second approval runs every check again; nothing posts unless they all pass."
+            : "Fix the cause at the source (the vendor, the master data) and run it again, or close it as rejected."}{" "}
+          Recorded in the audit log.
+        </span>
+      </div>
+      {error && <p className="mt-2 text-[13px] text-rejected-ink">{error}</p>}
+    </div>
+  );
+}
+
 const VERDICT_TONE = {
   approve: "border-approved-edge bg-approved text-approved-ink",
   hold: "border-held-edge bg-held text-held-ink",
@@ -253,6 +313,15 @@ function Verdict({ run, currency }: { run: RunDetail; currency: string }) {
           </Link>
         </div>
       )}
+      {run.facts.second_approval && (
+        <div className="mt-4 rounded-xl border border-current/20 bg-white/60 px-4 py-2.5 text-[13px] text-ink">
+          <span className="eyebrow mr-2">Second approval</span>
+          {run.facts.second_approval.reviewer} · {new Date(run.facts.second_approval.at).toLocaleString()} · “{run.facts.second_approval.reason}” ·{" "}
+          <Link to={`/runs/${run.facts.second_approval.answers_run}`} className="text-blue-ink hover:underline">
+            the held run
+          </Link>
+        </div>
+      )}
       {d.trust_basis && d.outcome === "approve" && (
         <div className="mt-4 text-[13px] opacity-80">Trusted on: {d.trust_basis}</div>
       )}
@@ -282,6 +351,7 @@ const FINDING_STAGE: Record<string, string> = {
   TAX_RATE_MISMATCH: "validate", AMOUNT_IN_WORDS_MISMATCH: "validate", EINVOICE_QR_MISMATCH: "validate",
   TAX_NOT_VERIFIABLE: "validate",
   DATE_INVALID: "validate", DATE_STALE: "validate", NOT_ADDRESSED_TO_US: "validate",
+  NEGATIVE_AMOUNT: "validate", BUYER_GSTIN_MISSING: "validate", CURRENCY_MISMATCH: "match", PREVIOUSLY_REJECTED: "screen",
   VENDOR_BLOCKED: "vendor", VENDOR_NAME_MISMATCH: "vendor", VENDOR_TAX_ID_MISMATCH: "vendor", UNKNOWN_VENDOR: "vendor",
   VENDOR_NOT_ACTIVE: "vendor",
   DUPLICATE_FILE: "screen", DUPLICATE: "screen", POSSIBLE_DUPLICATE: "screen", INVOICE_NUMBER_REUSED: "screen",

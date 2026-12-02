@@ -4,8 +4,8 @@ import { Link } from "react-router-dom";
 
 import { EmptyState, Page, Section } from "./components/Page";
 import { Pill } from "./components/Pill";
-import { usePolling } from "./lib/api";
-import { OUTCOME, money, seconds, usd } from "./lib/format";
+import { type Outcome, usePolling } from "./lib/api";
+import { OUTCOME, money, reasonText, relativeTime, seconds, usd } from "./lib/format";
 
 interface ScoreRow {
   file: string;
@@ -43,6 +43,17 @@ interface Scorecard {
   rows: ScoreRow[];
 }
 
+interface RecentRun {
+  id: string;
+  created_at: string;
+  outcome: Outcome | null;
+  invoice_number: string | null;
+  vendor_name: string | null;
+  total: string | null;
+  headline: string | null;
+  rerun: boolean;
+}
+
 interface Dashboard {
   invoices: number;
   approved: number;
@@ -52,6 +63,8 @@ interface Dashboard {
   money_held_for_risk_inr: string;
   money_note: string;
   holds_by_reason: Record<string, number>;
+  reason_labels: Record<string, string>;
+  recent: RecentRun[];
   avg_cost_per_invoice_usd: string;
   median_decision_seconds: number | null;
 }
@@ -142,6 +155,7 @@ export function DashboardPage() {
   const [review, setReview] = useState(2);
   const [hourly, setHourly] = useState(600);
   const [manualCost, setManualCost] = useState(9.4);
+  const [perMonth, setPerMonth] = useState(500);
 
   if (d.state !== "ready") return <Page eyebrow="Performance" title="Dashboard"><EmptyState icon={Gauge} title="Loading…" body="Reading the latest runs." /></Page>;
   const x = d.data;
@@ -150,6 +164,8 @@ export function DashboardPage() {
   const actualHours = (touches * review) / 60;
   const saved = Math.max(0, manualHours - actualHours);
   const aiCost = Number(x.avg_cost_per_invoice_usd);
+  const touchRate = x.invoices ? touches / x.invoices : 0;
+  const monthHoursSaved = Math.max(0, (perMonth * minutes) / 60 - (perMonth * touchRate * review) / 60);
   const card = sc.state === "ready" && sc.data.evaluated > 0 ? sc.data : null;
   const seededProblems = card ? card.rows.filter((r) => r.run && r.expected !== "approve").length : 0;
 
@@ -182,21 +198,65 @@ export function DashboardPage() {
                   <Assumption label="Review minutes per hold" value={review} onChange={setReview} />
                   <Assumption label="Loaded cost per hour (₹)" value={hourly} onChange={setHourly} />
                   <Assumption label="Industry cost per invoice ($)" value={manualCost} onChange={setManualCost} step={0.1} />
-                  <p className="text-[12px] text-muted">Edit the assumptions; the numbers recompute. Industry cost: Ardent Partners 2025 average (secondary source).</p>
+                  <Assumption label="Invoices per month (projection)" value={perMonth} onChange={setPerMonth} step={50} />
+                  <p className="text-[12px] text-muted">
+                    Edit the assumptions; the numbers recompute. Industry cost: Ardent Partners 2025 average (secondary source). The
+                    projection uses this demo set's touch rate ({Math.round(touchRate * 100)}%), which is seeded with problems on
+                    purpose; real vendors' invoices will hold more often at first, mainly on tax lines.
+                  </p>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <Tile label="Hours saved" value={saved.toFixed(1)} hint={`${manualHours.toFixed(1)} h manual vs ${actualHours.toFixed(1)} h on exceptions`} />
                   <Tile label="Labour saved" value={money(String(saved * hourly))} />
                   <Tile label="AI cost / invoice" value={usd(aiCost)} hint={`vs ~$${manualCost.toFixed(2)} industry average`} tone="good" />
                   <Tile label="Human touches" value={`${touches}/${x.invoices}`} hint="Each with one specific question" />
+                  <Tile
+                    label={`At ${perMonth} invoices a month`}
+                    value={`${monthHoursSaved.toFixed(0)} h`}
+                    hint={`≈ ${money(String(Math.round(monthHoursSaved * hourly)))} of AP time a month, for ~${usd(aiCost * perMonth)} of AI`}
+                  />
                 </div>
               </div>
             </Section>
             <Section label="Holds by reason">
               <div className="flex flex-wrap gap-2">
                 {Object.entries(x.holds_by_reason).map(([k, v]) => (
-                  <Pill key={k} mono>{k} · {v}</Pill>
+                  <span key={k} title={k}>
+                    <Pill>{x.reason_labels[k] ?? k} · {v}</Pill>
+                  </span>
                 ))}
+              </div>
+            </Section>
+            <Section label="Recent runs">
+              <div className="overflow-hidden rounded-[var(--radius-card)] border border-line">
+                <table className="w-full text-[13px]">
+                  <thead className="bg-subtle">
+                    <tr className="border-b border-line text-left">
+                      {["When", "Invoice", "Vendor", "Total", "Decision"].map((h, i) => (
+                        <th key={h} className={`eyebrow px-3 py-2 font-normal ${i === 3 ? "text-right" : ""}`}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {x.recent.map((r) => (
+                      <tr key={r.id} className="border-b border-line last:border-0 hover:bg-subtle">
+                        <td className="whitespace-nowrap px-3 py-2 text-muted">{relativeTime(r.created_at)}</td>
+                        <td className="px-3 py-2">
+                          <Link to={`/runs/${r.id}`} className="font-medium text-ink hover:underline">{r.invoice_number ?? "—"}</Link>
+                          {r.rerun && <span className="ml-2 text-[11px] text-muted">re-run</span>}
+                        </td>
+                        <td className="max-w-[200px] truncate px-3 py-2 text-text">{r.vendor_name ?? "—"}</td>
+                        <td className="num px-3 py-2 text-right text-ink">{money(r.total)}</td>
+                        <td className="px-3 py-2">
+                          {r.outcome && <Pill tone={OUTCOME[r.outcome].tone}>{OUTCOME[r.outcome].label}</Pill>}
+                          {r.outcome !== "approve" && r.headline && (
+                            <span className="ml-2 text-[12px] text-muted">{reasonText(r.headline)}</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </Section>
           </div>

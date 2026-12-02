@@ -18,6 +18,7 @@ from sqlalchemy import select
 from app.config import get_settings
 from app.db import session_scope
 from app.models import Document, ReaderResult, Run
+from app.pipeline import decide
 from app.readers import textract
 
 router = APIRouter(tags=["insights"])
@@ -55,7 +56,27 @@ RISK_REASONS = {
     "VENDOR_NAME_MISMATCH",
     "TOTAL_MISMATCH",
     "TAX_AMOUNT_MISMATCH",
+    "NEGATIVE_AMOUNT",
+    "CURRENCY_MISMATCH",
+    "PREVIOUSLY_REJECTED",
 }
+
+_PLAIN = {
+    "NOT_A_PAYABLE_INVOICE": "Not a payable invoice",
+    "READER_UNAVAILABLE": "Reader unavailable, try again",
+    "SYSTEM_FAILSAFE": "Something failed, so it was held",
+    "SPEND_CAP_REACHED": "Daily AI spend cap reached",
+    "UNREADABLE_FILE": "File couldn't be opened",
+}
+
+
+def reason_label(code: str) -> str:
+    """A reason code in plain words: the rule's headline without its "Held:" prefix."""
+    rule = decide.RULES.get(code)
+    if rule is None:
+        return _PLAIN.get(code, code.replace("_", " ").capitalize())
+    text = rule.headline.split(": ", 1)[-1]
+    return text[:1].upper() + text[1:]
 
 
 def _norm(v: object, numeric: bool) -> object:
@@ -128,6 +149,7 @@ def scorecard() -> dict[str, Any]:
                         .order_by(Run.created_at.desc())
                     )
                     if not (r.facts or {}).get("po_override")
+                    and not (r.facts or {}).get("second_approval")
                     and not (r.facts or {}).get("envelope")
                 ),
                 None,
@@ -244,6 +266,29 @@ def dashboard() -> dict[str, Any]:
             "money_held_for_risk_inr": str(protected),
             "money_note": "Total value of seeded risky demo invoices that were held or rejected; not real savings.",
             "holds_by_reason": dict(sorted(by_reason.items(), key=lambda kv: -kv[1])),
+            "reason_labels": {code: reason_label(code) for code in by_reason},
+            "recent": [
+                {
+                    "id": r.id,
+                    "created_at": r.created_at.isoformat(),
+                    "outcome": r.outcome,
+                    "invoice_number": (r.facts.get("fields", {}).get("invoice_number") or {}).get(
+                        "value"
+                    ),
+                    "vendor_name": (r.facts.get("fields", {}).get("vendor_name") or {}).get(
+                        "value"
+                    ),
+                    "total": (r.facts.get("fields", {}).get("total") or {}).get("value"),
+                    "headline": (r.facts.get("decision") or {}).get("headline"),
+                    "rerun": bool(r.rerun_of),
+                }
+                for r in s.scalars(
+                    select(Run)
+                    .where(Run.status == "done")
+                    .order_by(Run.created_at.desc())
+                    .limit(12)
+                )
+            ],
             "avg_cost_per_invoice_usd": str(
                 (sum(costs, Decimal("0")) / len(costs)).quantize(Decimal("0.0001"))
             )
