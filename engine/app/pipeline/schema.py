@@ -6,7 +6,7 @@ them on the page. Readers never compute; arithmetic is done in code.
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 DocType = Literal["invoice", "credit_note", "reminder", "statement", "quote", "other"]
 
@@ -14,6 +14,15 @@ DocType = Literal["invoice", "credit_note", "reminder", "statement", "quote", "o
 class Value(BaseModel):
     value: str | None = None
     source_text: str | None = None
+
+    @field_validator("value", "source_text", mode="before")
+    @classmethod
+    def _numbers_as_text(cls, v: object) -> object:
+        # A reader sometimes writes 18 instead of "18". That's the same value; rejecting the whole
+        # read over it made a 24-line invoice fail safe on 2 Dec. Booleans aren't values, so no.
+        if isinstance(v, int | float) and not isinstance(v, bool):
+            return str(v)
+        return v
 
 
 class LineItem(BaseModel):

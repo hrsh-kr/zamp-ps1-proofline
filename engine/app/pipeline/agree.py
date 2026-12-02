@@ -38,6 +38,17 @@ def same(name: str, a: str | None, b: str | None) -> bool:
     return squash(a) == squash(b)
 
 
+def _readable(name: str, value: str) -> bool:
+    """Whether Reader B's text is even the right kind of value for this field."""
+    if name in MONEY:
+        return parse_money(value) is not None
+    if name in {"invoice_date", "due_date"}:
+        return parse_date(value) is not None
+    if name in {"vendor_gstin", "buyer_gstin"}:
+        return len(india.normalize_gstin(value)) == 15
+    return True
+
+
 def _trust(name: str, f: dict[str, Any], digital: bool) -> str:
     a, b = f.get("value"), f.get("b_value")
     if not a:
@@ -58,6 +69,12 @@ def corroborate(facts: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
 
     for name, f in facts["fields"].items():
         bv = (b["fields"].get(name) or {}).get("value")
+        if bv is not None and not _readable(name, bv):
+            # Reader B paired a label with the wrong text (e.g. "Total" with the amount in words, or
+            # the date with the invoice number). That's no reading, not a contradiction: B is silent.
+            # Silence is safe: a scan still needs B to agree, a digital PDF its own text layer.
+            f["b_unreadable"] = bv
+            bv = None
         f["b_value"] = bv
         f["agree"] = same(name, f.get("value"), bv) if bv is not None else None
         f["trust"] = _trust(name, f, digital)

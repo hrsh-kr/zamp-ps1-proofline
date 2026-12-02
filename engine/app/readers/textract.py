@@ -30,7 +30,19 @@ SUMMARY_MAP = {
     "TOTAL": "total",
 }
 # Fields Textract only reports as OTHER, recognised by the printed label.
+# Bump when parsing changes: cached reads are stored parsed, so a new version re-reads (1 Dec: v2
+# added the total and taxable-value labels, which Indian layouts print and Textract leaves untyped).
+PARSER_VERSION = "expense-v2"
+
 LABEL_MAP = [
+    (
+        re.compile(
+            r"\b(grand\s+total|invoice\s+total|total\s+amount|amount\s+payable|net\s+payable)\b",
+            re.I,
+        ),
+        "total",
+    ),
+    (re.compile(r"\b(taxable\s+(value|amount)|sub\s*-?\s*total)\b", re.I), "subtotal"),
     (re.compile(r"\b(a/?c|account)\s*(no|number|#)?\b", re.I), "bank_account"),
     (re.compile(r"\bifsc\b", re.I), "ifsc"),
     (re.compile(r"\bgstin\b", re.I), "gstin_labelled"),

@@ -18,6 +18,7 @@ from sqlalchemy import select
 from app.config import get_settings
 from app.db import session_scope
 from app.models import Document, ReaderResult, Run
+from app.readers import textract
 
 router = APIRouter(tags=["insights"])
 
@@ -35,6 +36,9 @@ HEADER = [
 ]
 SYSTEM_ERRORS = {"SYSTEM_FAILSAFE", "SPEND_CAP_REACHED", "READER_UNAVAILABLE"}
 RISK_REASONS = {
+    "EINVOICE_QR_MISMATCH",
+    "AMOUNT_IN_WORDS_MISMATCH",
+    "TAX_RATE_MISMATCH",
     "SENDER_LOOKALIKE",
     "SENDER_NOT_ON_FILE",
     "DUPLICATE",
@@ -97,7 +101,7 @@ def _read_cost(s: Any, sha: str) -> tuple[Decimal, int]:
             r.reader == "qwen"
             and r.prompt_version == st.reader_a_prompt
             and r.model == st.reader_a_model
-        ) or r.reader == "textract"
+        ) or (r.reader == "textract" and r.prompt_version == textract.PARSER_VERSION)
         if not current:
             continue
         usd += Decimal(str(r.usage.get("usd", "0")))

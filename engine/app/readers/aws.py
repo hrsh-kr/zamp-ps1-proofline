@@ -24,6 +24,6 @@ def client(service: str, attempts: int = 2) -> Any:
         config=Config(
             retries={"total_max_attempts": attempts, "mode": "standard"},
             connect_timeout=5,
-            read_timeout=40,
+            read_timeout=90,  # long invoices: the reader writes out every line
         ),
     )

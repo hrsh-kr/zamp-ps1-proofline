@@ -911,6 +911,13 @@ Part I says *how* the system is built. Part II answers four questions a reviewer
 | E18 | GSTIN checksum invalid / PAN mismatch | India pack | Hold `TAX_ID_INVALID` |
 | E19 | Indian number format (1,00,000.00) vs US (100,000.00); currency symbol ambiguity ($ USD vs SGD) | B5 normalise | Parsed by locale; currency from vendor + PO; conflict → hold |
 | E20 | Readers disagree on a critical value (e.g. total 48,500 vs 45,800) | B4 | Targeted re-read of the cropped region; still disputed → hold showing both |
+| E20a | GST rate doesn't fit the HSN (12% on an 18% item; maths consistent) | India pack, tax master in policy | Hold `TAX_RATE_MISMATCH` (built 2 Dec; mixed-rate invoices compared slab by slab) |
+| E20b | Amount in words ≠ amount in figures (₹7,552 vs "Seventy-Five Thousand…") | India pack, words parser (lakh/crore/paise) | Hold `AMOUNT_IN_WORDS_MISMATCH`; unreadable words are reported, never guessed (built 2 Dec) |
+| E20c | E-invoice QR disagrees with the printed copy (invoice edited after IRN) | India pack, QR read from the page image, RS256 verify | Hold `EINVOICE_QR_MISMATCH`; a bad signature also holds (built 2 Dec; demo QRs use a test key) |
+| E20d | Round-off line (₹168,849.75 → ₹168,850.00) | B5 total tolerance ₹1 | Accepted (built) |
+| E20f | Mixed GST rates on one invoice (5% and 18% lines) | B5 + tax master | Recomputed line by line when every HSN is known; otherwise hold `TAX_NOT_VERIFIABLE` (not a false "mismatch"). Found by the external evaluation, built 2 Dec |
+| E20g | Rates change over time (22 Sep 2025 rationalisation) | Tax master | Designed: effective-dated rates; demo uses one illustrative table |
+| E20e | Reverse charge, composition dealer ("Bill of Supply"), place of supply ≠ buyer state | India pack | Designed, not built |
 
 ### Vendor & risk
 | ID | Case | Detected in | Expected behaviour |

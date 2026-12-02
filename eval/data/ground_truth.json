@@ -748,5 +748,160 @@
         }
       ]
     }
+  },
+  {
+    "file": "gst_rate_wrong.pdf",
+    "note": "LED panels (HSN 9405) billed at 12% IGST; the tax master says 18%. Maths is consistent",
+    "expected_decision": "hold",
+    "expected_reasons": [
+      "TAX_RATE_MISMATCH"
+    ],
+    "group": "gst_rate_wrong.pdf",
+    "seq": 18,
+    "fields": {
+      "invoice_number": "KE/1240",
+      "invoice_date": "29/11/2026",
+      "po_number": "PO-1102",
+      "vendor_name": "Kaveri Electricals",
+      "vendor_gstin": "33AJKPK2290F1ZD",
+      "buyer_gstin": "06AAKCN4821M1Z5",
+      "subtotal": "23600.00",
+      "taxes": [
+        {
+          "type": "IGST",
+          "rate": "12",
+          "amount": "2832.00"
+        }
+      ],
+      "total": "26432.00",
+      "bank_account": "6011420987",
+      "ifsc": "IDIB000A031",
+      "lines": [
+        {
+          "description": "LED panel 2x2 ft, 36 W",
+          "hsn": "9405",
+          "qty": 20,
+          "rate": "1180.00",
+          "amount": "23600.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "gst_words_mismatch.pdf",
+    "note": "Total \u20b97,552.00 in figures, but \u20b975,520 in words (a shifted digit)",
+    "expected_decision": "hold",
+    "expected_reasons": [
+      "AMOUNT_IN_WORDS_MISMATCH"
+    ],
+    "group": "gst_words_mismatch.pdf",
+    "seq": 19,
+    "fields": {
+      "invoice_number": "SSF/2026/0461",
+      "invoice_date": "29/11/2026",
+      "po_number": "PO-1103",
+      "vendor_name": "Sharma Steel & Fasteners",
+      "vendor_gstin": "06ABSFS7310K1ZQ",
+      "buyer_gstin": "06AAKCN4821M1Z5",
+      "subtotal": "6400.00",
+      "taxes": [
+        {
+          "type": "CGST",
+          "rate": "9",
+          "amount": "576.00"
+        },
+        {
+          "type": "SGST",
+          "rate": "9",
+          "amount": "576.00"
+        }
+      ],
+      "total": "7552.00",
+      "bank_account": "50200048213371",
+      "ifsc": "HDFC0001234",
+      "lines": [
+        {
+          "description": "Hex bolts M8 x 40, zinc plated",
+          "hsn": "7318",
+          "qty": 1000,
+          "rate": "6.40",
+          "amount": "6400.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "gst_einvoice_ok.pdf",
+    "note": "Clean e-invoice: signed QR, amount in words and HSN rate all agree with the page",
+    "expected_decision": "approve",
+    "expected_reasons": [],
+    "group": "gst_einvoice_ok.pdf",
+    "seq": 20,
+    "fields": {
+      "invoice_number": "DPL-INV-88301",
+      "invoice_date": "29/11/2026",
+      "po_number": "PO-1104",
+      "vendor_name": "Deccan Packaging Pvt Ltd",
+      "vendor_gstin": "29AADCD5527Q1Z1",
+      "buyer_gstin": "06AAKCN4821M1Z5",
+      "subtotal": "16800.00",
+      "taxes": [
+        {
+          "type": "IGST",
+          "rate": "18",
+          "amount": "3024.00"
+        }
+      ],
+      "total": "19824.00",
+      "bank_account": "917020044518826",
+      "ifsc": "UTIB0000562",
+      "lines": [
+        {
+          "description": "Corrugated boxes 3-ply 300x200x200",
+          "hsn": "4819",
+          "qty": 1000,
+          "rate": "16.80",
+          "amount": "16800.00"
+        }
+      ]
+    }
+  },
+  {
+    "file": "gst_einvoice_tampered.pdf",
+    "note": "Registered e-invoice says \u20b911,443.20; this printed copy says \u20b914,443.20",
+    "expected_decision": "hold",
+    "expected_reasons": [
+      "EINVOICE_QR_MISMATCH"
+    ],
+    "group": "gst_einvoice_tampered.pdf",
+    "seq": 21,
+    "fields": {
+      "invoice_number": "DPL-INV-88302",
+      "invoice_date": "29/11/2026",
+      "po_number": "PO-1105",
+      "vendor_name": "Deccan Packaging Pvt Ltd",
+      "vendor_gstin": "29AADCD5527Q1Z1",
+      "buyer_gstin": "06AAKCN4821M1Z5",
+      "subtotal": "12240.00",
+      "taxes": [
+        {
+          "type": "IGST",
+          "rate": "18",
+          "amount": "2203.20"
+        }
+      ],
+      "total": "14443.20",
+      "bank_account": "917020044518826",
+      "ifsc": "UTIB0000562",
+      "lines": [
+        {
+          "description": "Stretch film 23 micron, 500 mm",
+          "hsn": "3920",
+          "qty": 20,
+          "rate": "612.00",
+          "amount": "12240.00"
+        }
+      ]
+    }
   }
 ]

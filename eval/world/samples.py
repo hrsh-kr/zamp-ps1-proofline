@@ -23,6 +23,10 @@ FEATURED = [
     "sig1_split_c.pdf",
     "sig2_two_pos.pdf",
     "sig4_rescan_duplicate.pdf",
+    "gst_rate_wrong.pdf",
+    "gst_words_mismatch.pdf",
+    "gst_einvoice_ok.pdf",
+    "gst_einvoice_tampered.pdf",
 ]
 
 

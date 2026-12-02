@@ -4,7 +4,7 @@ import re
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
-_MONEY_JUNK = re.compile(r"(?i)(inr|rs\.?|₹|\$|usd)|[,\s]")
+_MONEY_JUNK = re.compile(r"(?i)(inr|rs\.?|₹|\$|usd)|/-\s*$|[,\s]")  # "/-" closes Indian amounts
 
 
 def parse_money(raw: str | None) -> Decimal | None:

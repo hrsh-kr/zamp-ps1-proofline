@@ -4,6 +4,7 @@ A value that can't be found on the page is not trusted, however confident the re
 On 30 Nov, Nova Pro invented three whole invoices from one page image; this is the guard.
 """
 
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from app.pipeline.normalize import squash, squash_number
@@ -23,6 +24,16 @@ def _bbox(words: list[Word]) -> dict[str, Any]:
         ],
         "text": " ".join(w.text for w in words),
     }
+
+
+def _same_number(printed: str, wanted: str) -> bool:
+    """40.50 on the page is the 40.5 a reader returned (and 405.00 is 405.0 or 405)."""
+    if "." not in printed and "." not in wanted:
+        return False  # whole numbers already compared exactly
+    try:
+        return Decimal(printed) == Decimal(wanted)
+    except InvalidOperation:
+        return False
 
 
 def locate(layer: TextLayer, candidate: str | None, numeric: bool) -> dict[str, Any] | None:
@@ -46,7 +57,7 @@ def locate(layer: TextLayer, candidate: str | None, numeric: bool) -> dict[str, 
                     break  # a match never starts on a word that contributes nothing (labels, ₹)
                 continue
             joined += piece
-            if joined == target:
+            if joined == target or (numeric and _same_number(joined, target)):
                 return _bbox(words[i : j + 1])
             if len(joined) >= len(target) and not target.startswith(joined):
                 break

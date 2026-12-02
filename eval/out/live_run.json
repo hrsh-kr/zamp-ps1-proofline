@@ -1,5 +1,78 @@
 [
   {
+    "file": "gst_einvoice_ok.pdf",
+    "expected": "approve",
+    "got": "approve",
+    "reasons": [],
+    "expected_reasons": [],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 12,
+    "fields_total": 12,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.343,
+    "cached": true
+  },
+  {
+    "file": "gst_einvoice_tampered.pdf",
+    "expected": "hold",
+    "got": "hold",
+    "reasons": [
+      "EINVOICE_QR_MISMATCH"
+    ],
+    "expected_reasons": [
+      "EINVOICE_QR_MISMATCH"
+    ],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 12,
+    "fields_total": 12,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.343,
+    "cached": true
+  },
+  {
+    "file": "gst_rate_wrong.pdf",
+    "expected": "hold",
+    "got": "hold",
+    "reasons": [
+      "TAX_RATE_MISMATCH",
+      "TAX_AMOUNT_MISMATCH"
+    ],
+    "expected_reasons": [
+      "TAX_RATE_MISMATCH"
+    ],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 12,
+    "fields_total": 12,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.325,
+    "cached": true
+  },
+  {
+    "file": "gst_words_mismatch.pdf",
+    "expected": "hold",
+    "got": "hold",
+    "reasons": [
+      "AMOUNT_IN_WORDS_MISMATCH"
+    ],
+    "expected_reasons": [
+      "AMOUNT_IN_WORDS_MISMATCH"
+    ],
+    "match": true,
+    "system_error": false,
+    "fields_ok": 12,
+    "fields_total": 12,
+    "misses": [],
+    "cost_usd": 0.0,
+    "latency_s": 0.335,
+    "cached": true
+  },
+  {
     "file": "inv_clean_igst.pdf",
     "expected": "approve",
     "got": "approve",
@@ -11,7 +84,7 @@
     "fields_total": 15,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.226,
+    "latency_s": 0.319,
     "cached": true
   },
   {
@@ -26,7 +99,7 @@
     "fields_total": 18,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.231,
+    "latency_s": 0.364,
     "cached": true
   },
   {
@@ -45,7 +118,7 @@
     "fields_total": 12,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.205,
+    "latency_s": 0.319,
     "cached": true
   },
   {
@@ -65,7 +138,7 @@
     "fields_total": 12,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.204,
+    "latency_s": 0.323,
     "cached": true
   },
   {
@@ -84,7 +157,7 @@
     "fields_total": 15,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.219,
+    "latency_s": 0.32,
     "cached": true
   },
   {
@@ -99,7 +172,7 @@
     "fields_total": 12,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.215,
+    "latency_s": 0.329,
     "cached": true
   },
   {
@@ -114,7 +187,7 @@
     "fields_total": 15,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.21,
+    "latency_s": 0.342,
     "cached": true
   },
   {
@@ -129,7 +202,7 @@
     "fields_total": 12,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.209,
+    "latency_s": 0.317,
     "cached": true
   },
   {
@@ -148,7 +221,7 @@
     "fields_total": 12,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.2,
+    "latency_s": 0.325,
     "cached": true
   },
   {
@@ -163,7 +236,7 @@
     "fields_total": 15,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.213,
+    "latency_s": 0.353,
     "cached": true
   },
   {
@@ -178,7 +251,7 @@
     "fields_total": 15,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.187,
+    "latency_s": 0.318,
     "cached": true
   },
   {
@@ -193,7 +266,7 @@
     "fields_total": 15,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.202,
+    "latency_s": 0.355,
     "cached": true
   },
   {
@@ -212,7 +285,7 @@
     "fields_total": 12,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.196,
+    "latency_s": 0.356,
     "cached": true
   },
   {
@@ -232,7 +305,7 @@
     "fields_total": 12,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.195,
+    "latency_s": 0.33,
     "cached": true
   },
   {
@@ -252,7 +325,7 @@
     "fields_total": 12,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.185,
+    "latency_s": 0.313,
     "cached": true
   },
   {
@@ -267,7 +340,7 @@
     "fields_total": 12,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.218,
+    "latency_s": 0.331,
     "cached": true
   },
   {
@@ -282,7 +355,7 @@
     "fields_total": 12,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.2,
+    "latency_s": 0.317,
     "cached": true
   },
   {
@@ -301,7 +374,7 @@
     "fields_total": 12,
     "misses": [],
     "cost_usd": 0.0,
-    "latency_s": 0.201,
+    "latency_s": 0.32,
     "cached": true
   }
 ]

@@ -114,7 +114,7 @@ def _extract_json(text: str) -> dict[str, Any]:
 # Only failures to *establish* a connection are retried: no request reached Bedrock, so nothing
 # was billed. A read timeout is not retried: Bedrock may already have generated (and billed) tokens.
 _CONNECT_FAILURES = (EndpointConnectionError, ConnectTimeoutError, ConnectionClosedError)
-READ_DEADLINE_S = 75.0
+READ_DEADLINE_S = 150.0  # 24-line invoices exceeded 75 s in the 2 Dec multi-page test
 
 
 class ReaderDeadline(RuntimeError):

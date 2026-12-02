@@ -16,6 +16,8 @@ dependencies = [
   "pypdfium2>=4.30",
   "pillow>=11.0",
   "pyyaml>=6.0",
+  "zxing-cpp>=2.2",      # reads e-invoice QR codes from page images
+  "cryptography>=43",   # verifies the signed e-invoice QR (RS256)
 ]
 
 [project.optional-dependencies]
@@ -25,6 +27,7 @@ dev = [
   "ruff>=0.8",
   "mypy>=1.13",
   "reportlab>=4.2",
+  "qrcode>=7.4",        # draws e-invoice QR codes on demo invoices
 ]
 
 [build-system]

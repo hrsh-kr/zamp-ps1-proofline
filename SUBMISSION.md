@@ -17,7 +17,7 @@
    - `sig2_two_pos` (asks which PO)
    - `sig3_bank_change` (call-back hold)
    - `sig4_rescan_duplicate` (a paid invoice re-sent as a scan)
-3. **Then open** Review (held invoices by owner), the PO ledger, the Scorecard (18 labelled demo cases)
+3. **Then open** Review (held invoices by owner), the PO ledger, the Scorecard (22 labelled demo cases)
    and the Dashboard.
 4. **Mailbox** (simulated email intake): click **Import the demo mailbox** on the Mailbox page.
    11 emails, 13 attachments: several senders per vendor, a lookalike
@@ -28,8 +28,9 @@ it's uploaded again. That's the duplicate check working.
 
 ## Known limits
 
-- The demo invoices and their labels are self-made: 18/18 is a smoke test, not an accuracy claim
-  (zero wrong approvals in 18 still allows up to about 15%).
+- The demo invoices and their labels are self-made: 22/22 is a smoke test, not an accuracy claim
+  (zero wrong approvals in 22 still allows up to about 13%). An external set of 56 invoices from another
+  project's public Indian GST dataset is in `eval/out/external_indian_gst.txt`.
 - The tax rules are simplified to India GST, and there's no real ERP or payment. Approval posts to an
   internal ledger standing in for one. On scans, both trust signals lean on Textract.
   More in the README, "Honest limits".

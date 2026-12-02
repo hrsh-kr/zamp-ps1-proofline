@@ -3,19 +3,22 @@
 Each check returns pass | fail | skip with a plain-language detail and the fields it concerns.
 """
 
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, Literal
 
 from app.pipeline.normalize import parse_date, parse_int, parse_money
-from app.taxpacks import india
+from app.taxpacks import india, words
 
 Status = Literal["pass", "fail", "skip"]
 
 LINE_TOL = Decimal("0.01")
 TAX_TOL = Decimal("0.05")
 TOTAL_TOL = Decimal("1.00")  # rupee round-off is common on Indian invoices
+# GST rates in use, old and new (the 22 Sep 2025 rationalisation kept 5/18/40 and dropped 12/28).
+GST_SLABS = [Decimal(x) for x in ("0", "0.25", "3", "5", "12", "18", "28", "40")]
 
 
 @dataclass
@@ -46,7 +49,201 @@ def _v(facts: dict[str, Any], name: str) -> str | None:
     return f.get("value")
 
 
-def run_checks(facts: dict[str, Any], company_gstin: str, today: date) -> list[dict[str, Any]]:
+def _slabs(taxes: list[dict[str, Any]]) -> set[Decimal]:
+    """The GST rates an invoice charges: IGST r → r; CGST r + SGST/UTGST r → 2r."""
+    out: set[Decimal] = set()
+    for t in taxes:
+        ttype = (t["type"]["value"] or "").upper()
+        rate = parse_money(t["rate_percent"]["value"])
+        if rate is None:
+            continue
+        if "IGST" in ttype:
+            out.add(rate)
+        elif "CGST" in ttype:
+            out.add(rate * 2)
+    return out
+
+
+def _pct(rate: Decimal) -> str:
+    return f"{rate.normalize()}%"
+
+
+def _norm_gstin(s: str) -> str:
+    return india.normalize_gstin(s)
+
+
+def _norm_number(s: str) -> str:
+    return "".join(s.split()).upper()
+
+
+def _norm_date(s: str) -> str:
+    return str(parse_date(s) or s)
+
+
+def _norm_money(s: str) -> str:
+    value = parse_money(s)
+    return f"{value:.2f}" if value is not None else s  # 19824.0 and 19824.00 are the same
+
+
+def gst_checks(
+    facts: dict[str, Any],
+    hsn_rate: Callable[[str | None], tuple[str, Decimal] | None],
+    page_text: str,
+) -> list[Check]:
+    """Indian-invoice checks: GST rate vs the tax master's HSN rate, amount in words vs figures,
+    and the e-invoice QR vs the printed invoice. Each adds a row only when it applies."""
+    out: list[Check] = []
+
+    # GST rate fits the HSN
+    known = []
+    for ln in facts.get("lines", []):
+        hit = hsn_rate(ln.get("hsn", {}).get("value"))
+        if hit:
+            known.append((hit[0], hit[1], ln.get("description", {}).get("value") or "line"))
+    charged = _slabs(facts.get("taxes", []))
+    if known and charged:
+        expected = {rate for _, rate, _ in known}
+        wrong = [(h, r, d) for h, r, d in known if r not in charged]
+        extra = charged - expected if len(known) == len(facts.get("lines", [])) else set()
+        if wrong or extra:
+            got = ", ".join(_pct(r) for r in sorted(charged))
+            why = "; ".join(
+                f"HSN {h} ({d}) is {_pct(r)} in the tax master" for h, r, d in wrong
+            ) or (f"every line is {', '.join(_pct(r) for r in sorted(expected))} in the tax master")
+            out.append(
+                Check(
+                    "gst_rate",
+                    "GST rate fits each HSN",
+                    "fail",
+                    f"{why}, but the invoice charges {got}.",
+                    "TAX_RATE_MISMATCH",
+                    ["taxes", "lines"],
+                )
+            )
+        else:
+            out.append(
+                Check(
+                    "gst_rate",
+                    "GST rate fits each HSN",
+                    "pass",
+                    f"{len(known)} line(s) at {', '.join(_pct(r) for r in sorted(expected))}, as the tax master expects.",
+                    fields=["taxes", "lines"],
+                )
+            )
+
+    # Amount in words
+    found = words.find_amount_in_words(page_text)
+    total = parse_money(_v(facts, "total"))
+    if found:
+        phrase, value = found
+        if value is None:
+            out.append(
+                Check(
+                    "amount_words",
+                    "Amount in words matches the figures",
+                    "skip",
+                    f"Couldn't read “{phrase}” as an amount, so it wasn't compared.",
+                    fields=["total"],
+                )
+            )
+        elif total is not None and abs(value - total) > Decimal("0.01"):
+            out.append(
+                Check(
+                    "amount_words",
+                    "Amount in words matches the figures",
+                    "fail",
+                    f"In words the invoice says {inr(value)} (“{phrase}”), but in figures {inr(total)}.",
+                    "AMOUNT_IN_WORDS_MISMATCH",
+                    ["total"],
+                )
+            )
+        elif total is not None:
+            out.append(
+                Check(
+                    "amount_words",
+                    "Amount in words matches the figures",
+                    "pass",
+                    f"“{phrase}” = {inr(value)}, the same as the total.",
+                    fields=["total"],
+                )
+            )
+
+    # E-invoice QR
+    qr = facts.get("einvoice") or {}
+    if qr.get("found"):
+        data = qr.get("data") or {}
+        diffs = []
+        pairs = [
+            (
+                "seller GSTIN",
+                data.get("SellerGstin"),
+                _v(facts, "vendor_gstin"),
+                _norm_gstin,
+            ),
+            (
+                "buyer GSTIN",
+                data.get("BuyerGstin"),
+                _v(facts, "buyer_gstin"),
+                _norm_gstin,
+            ),
+            (
+                "invoice number",
+                data.get("DocNo"),
+                _v(facts, "invoice_number"),
+                _norm_number,
+            ),
+            (
+                "date",
+                data.get("DocDt"),
+                _v(facts, "invoice_date"),
+                _norm_date,
+            ),
+            (
+                "total",
+                data.get("TotInvVal"),
+                _v(facts, "total"),
+                _norm_money,
+            ),
+        ]
+        for label, in_qr, printed, norm in pairs:
+            if in_qr is None or printed is None:
+                continue
+            if norm(str(in_qr)) != norm(str(printed)):
+                diffs.append(f"{label}: QR {in_qr}, printed {printed}")
+        if not qr.get("signature_valid"):
+            diffs.append("the QR's signature doesn't verify")
+        if diffs:
+            out.append(
+                Check(
+                    "einvoice",
+                    "E-invoice QR matches the invoice",
+                    "fail",
+                    "The registered e-invoice differs from this copy: " + "; ".join(diffs) + ".",
+                    "EINVOICE_QR_MISMATCH",
+                    ["total", "invoice_number"],
+                )
+            )
+        else:
+            out.append(
+                Check(
+                    "einvoice",
+                    "E-invoice QR matches the invoice",
+                    "pass",
+                    f"Seller, buyer, number, date and total match the signed QR (IRN {str(data.get('Irn', ''))[:12]}…; "
+                    f"signature verified with the {qr.get('trust', 'test key')}).",
+                    fields=["total", "invoice_number"],
+                )
+            )
+    return out
+
+
+def run_checks(
+    facts: dict[str, Any],
+    company_gstin: str,
+    today: date,
+    hsn_rate: Callable[[str | None], tuple[str, Decimal] | None] | None = None,
+    page_text: str = "",
+) -> list[dict[str, Any]]:
     checks: list[Check] = []
     add = checks.append
 
@@ -252,7 +449,59 @@ def run_checks(facts: dict[str, Any], company_gstin: str, today: date) -> list[d
                 bad_tax.append(
                     f"{ttype} {rate}% of {inr(subtotal)} is {inr(expected)}, printed {inr(amt)}"
                 )
-    if taxes:
+    # Line by line, when the tax master knows every line's HSN: Indian invoices often mix rates
+    # (5% on some lines, 18% on others), so "one rate x subtotal" isn't the right test for them.
+    per_line: list[Decimal] = []
+    for ln in lines:
+        hit = hsn_rate(ln.get("hsn", {}).get("value")) if hsn_rate else None
+        amt = parse_money(ln["amount"]["value"])
+        if hit is None or amt is None:
+            per_line = []
+            break
+        per_line.append(amt * hit[1] / 100)
+    if taxes and per_line and len(per_line) == len(lines):
+        expected_tax = sum(per_line, Decimal("0")).quantize(Decimal("0.01"))
+        ok = abs(expected_tax - tax_sum) <= max(TAX_TOL * len(lines), Decimal("1.00"))
+        add(
+            Check(
+                "tax_amounts",
+                "Tax amounts are correct",
+                "pass" if ok else "fail",
+                f"Line by line at the tax master's rates the tax is {inr(expected_tax)}; the invoice charges {inr(tax_sum)}."
+                if not ok
+                else f"Recomputed line by line at the tax master's rates: {inr(expected_tax)}, as charged.",
+                None if ok else "TAX_AMOUNT_MISMATCH",
+                ["taxes", "lines"],
+            )
+        )
+    elif taxes and bad_tax and subtotal:
+        effective = tax_sum / subtotal * 100
+        one_rate = any(abs(effective - r) <= Decimal("0.05") for r in GST_SLABS)
+        if one_rate:
+            add(
+                Check(
+                    "tax_amounts",
+                    "Tax amounts are correct",
+                    "fail",
+                    "; ".join(bad_tax),
+                    "TAX_AMOUNT_MISMATCH",
+                    ["taxes"],
+                )
+            )
+        else:
+            add(
+                Check(
+                    "tax_amounts",
+                    "Tax amounts are correct",
+                    "fail",
+                    f"The tax ({inr(tax_sum)}) is {effective.quantize(Decimal('0.1'))}% of the subtotal, not one GST rate: "
+                    "either the lines carry different rates or the tax is wrong, and their HSNs aren't all in "
+                    "the tax master, so it can't be recomputed line by line.",
+                    "TAX_NOT_VERIFIABLE",
+                    ["taxes", "lines"],
+                )
+            )
+    elif taxes:
         add(
             Check(
                 "tax_amounts",
@@ -264,14 +513,17 @@ def run_checks(facts: dict[str, Any], company_gstin: str, today: date) -> list[d
             )
         )
 
+    # Judge the supply against the buyer printed on the invoice (an invoice billed to someone else
+    # is already held as NOT_ADDRESSED_TO_US; its tax type is still checked on its own terms).
+    buyer_for_tax = bg if bg and india.is_valid_gstin(bg) else company_gstin
     if vg and india.is_valid_gstin(vg) and taxes:
-        intra = india.is_intra_state(vg, company_gstin)
+        intra = india.is_intra_state(vg, buyer_for_tax)
         has_igst = any("IGST" in t for t in types)
         has_split = any("CGST" in t for t in types) and any(
             "SGST" in t or "UTGST" in t for t in types
         )
         vs = india.gstin_state(vg) or india.normalize_gstin(vg)[:2]
-        us = india.gstin_state(company_gstin) or company_gstin[:2]
+        us = india.gstin_state(buyer_for_tax) or buyer_for_tax[:2]
         if intra and has_split and not has_igst:
             add(
                 Check(
@@ -300,7 +552,7 @@ def run_checks(facts: dict[str, Any], company_gstin: str, today: date) -> list[d
                     "tax_type",
                     "Right GST type for the supply",
                     "fail",
-                    f"Vendor in {vs}, we're in {us}: this supply needs {need}, but the invoice charges {got}.",
+                    f"Vendor in {vs}, buyer in {us}: this supply needs {need}, but the invoice charges {got}.",
                     "TAX_TYPE_MISMATCH",
                     ["taxes", "vendor_gstin"],
                 )
@@ -325,4 +577,5 @@ def run_checks(facts: dict[str, Any], company_gstin: str, today: date) -> list[d
             )
         )
 
+    checks += gst_checks(facts, hsn_rate or (lambda _h: None), page_text)
     return [asdict(c) for c in checks]

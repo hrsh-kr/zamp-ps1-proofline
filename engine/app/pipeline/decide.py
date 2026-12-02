@@ -220,6 +220,30 @@ RULES: dict[str, Rule] = {
         "Ask the vendor for a corrected invoice?",
         "Vendor",
     ),
+    "EINVOICE_QR_MISMATCH": Rule(
+        "hold",
+        "Held: the e-invoice QR doesn't match this copy",
+        "Check the invoice on the e-invoice portal (Verify Signed Invoice) and pay only the registered values.",
+        "AP clerk",
+    ),
+    "AMOUNT_IN_WORDS_MISMATCH": Rule(
+        "hold",
+        "Held: the amount in words doesn't match the figures",
+        "Ask the vendor for a corrected invoice?",
+        "Vendor",
+    ),
+    "TAX_RATE_MISMATCH": Rule(
+        "hold",
+        "Held: the GST rate doesn't fit the item's HSN",
+        "Ask the vendor to correct the GST rate, or confirm the HSN classification with tax?",
+        "Vendor",
+    ),
+    "TAX_NOT_VERIFIABLE": Rule(
+        "hold",
+        "Held: the GST can't be recomputed (mixed rates)",
+        "Check the GST on each line against its item's rate (adding these HSNs to the tax master automates this).",
+        "AP clerk",
+    ),
     "TAX_AMOUNT_MISMATCH": Rule(
         "hold", "Held: a tax amount is wrong", "Ask the vendor for a corrected invoice?", "Vendor"
     ),

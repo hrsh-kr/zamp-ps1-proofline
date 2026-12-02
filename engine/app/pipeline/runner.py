@@ -12,6 +12,7 @@ from decimal import Decimal
 from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError, ReadTimeoutError
+from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -27,6 +28,7 @@ from app.pipeline.textlayer import TextLayer, read_text_layer
 from app.readers import qwen, textract
 from app.spend import SpendCapReached, SpendGuard
 from app.storage import document_path, page_count, page_png, save_document
+from app.taxpacks import einvoice
 
 log = logging.getLogger("proofline.runner")
 
@@ -66,6 +68,7 @@ class Ctx:
         self.document_id = document_id
         self.rerun_of = rerun_of
         self.po_override: dict[str, Any] | None = None
+        self.ground_text = ""  # the text values were located in (PDF text layer or OCR)
         self.envelope: dict[str, Any] | None = None
         self.vendor_id: str | None = None
         self.reader_b: textract.ReaderBResult | None = None
@@ -177,7 +180,7 @@ def st_read(ctx: Ctx) -> dict[str, Any]:
     after the parallel part, on this thread; only the network calls run in parallel."""
     s = get_settings()
     a_key = ("qwen", qwen.prompt_version(), s.reader_a_model)
-    b_key = ("textract", "expense-v1", "textract")
+    b_key = ("textract", textract.PARSER_VERSION, "textract")
     summaries: list[str] = []
 
     with session_scope() as db:
@@ -338,6 +341,7 @@ def st_ground(ctx: Ctx) -> dict[str, Any]:
         for t in ex.taxes
     ]
     ctx.facts.update({"fields": fields, "lines": lines, "taxes": taxes})
+    ctx.ground_text = layer.full_text()
     ctx.facts["doc"]["invoice_numbers_by_page"] = {
         str(pg): n for pg, n in ground.invoice_numbers_by_page(layer).items()
     }
@@ -369,11 +373,36 @@ def st_agree(ctx: Ctx) -> dict[str, Any]:
     }
 
 
+def _read_einvoice(ctx: Ctx) -> dict[str, Any]:
+    """Look for a signed e-invoice QR on the pages read. Never raises: no QR means no check."""
+    pages = ctx.facts["doc"].get("pages_read", ctx.pages) or 0
+    try:
+        for page in range(1, pages + 1):
+            with Image.open(page_png(ctx.sha256, page, dpi=200)) as img:
+                tokens = einvoice.read_qr_tokens(img.convert("L"))
+            for token in tokens:
+                parsed = einvoice.parse(token)
+                if parsed:
+                    return {"found": True, "page": page, "trust": einvoice.TRUST_LABEL, **parsed}
+    except Exception as exc:  # a QR library hiccup must not fail the run; it just isn't checked
+        return {"found": False, "error": f"{type(exc).__name__}: {exc}"}
+    return {"found": False}
+
+
 def st_validate(ctx: Ctx) -> dict[str, Any]:
     s = get_settings()
     # Judge dates against the run's own date, so a rerun on another day decides the same way.
     as_of = date.fromisoformat(ctx.facts["as_of"])
-    checks = validate.run_checks(ctx.facts, s.company_gstin, as_of)
+    with session_scope() as db:
+        _, pol, _ = policy_mod.active(db)
+    ctx.facts["einvoice"] = _read_einvoice(ctx)
+    checks = validate.run_checks(
+        ctx.facts,
+        s.company_gstin,
+        as_of,
+        hsn_rate=lambda hsn: policy_mod.expected_gst_rate(pol, hsn),
+        page_text=ctx.ground_text,
+    )
     ctx.facts["checks"] = checks
     failed = [c for c in checks if c["status"] == "fail"]
     passed = sum(1 for c in checks if c["status"] == "pass")

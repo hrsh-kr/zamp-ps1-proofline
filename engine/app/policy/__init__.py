@@ -39,12 +39,18 @@ class Approvals(BaseModel):
     second_approver_over_inr: Decimal = Field(ge=0)
 
 
+class TaxMaster(BaseModel):
+    # GST rate (percent) the buyer's tax master expects for each HSN it buys. Not listed: not checked.
+    hsn_gst_rate: dict[str, Decimal] = Field(default_factory=dict)
+
+
 class Policy(BaseModel):
     tolerances: Tolerances
     matching: Matching
     duplicates: Duplicates
     risk: Risk
     approvals: Approvals
+    tax_master: TaxMaster = Field(default_factory=TaxMaster)
 
 
 def parse(text: str) -> Policy:
@@ -59,7 +65,22 @@ def active(session: Session) -> tuple[int, Policy, str]:
         return 1, parse(DEFAULT_YAML), DEFAULT_YAML
     row = session.get(PolicyVersion, version)
     assert row is not None
+    if row.author == "system" and row.yaml != DEFAULT_YAML:
+        # The packaged default changed (a new release) and nobody has edited the policy since:
+        # record it as the next version, so decisions say which rules they were made under.
+        session.add(PolicyVersion(version=version + 1, yaml=DEFAULT_YAML, author="system"))
+        session.flush()
+        return version + 1, parse(DEFAULT_YAML), DEFAULT_YAML
     return version, parse(row.yaml), row.yaml
+
+
+def expected_gst_rate(policy: Policy, hsn: str | None) -> tuple[str, Decimal] | None:
+    """The tax master's rate for an HSN, matching the longest listed prefix (8, 6 or 4 digits)."""
+    digits = "".join(ch for ch in (hsn or "") if ch.isdigit())
+    for n in (8, 6, 4):
+        if len(digits) >= n and digits[:n] in policy.tax_master.hsn_gst_rate:
+            return digits[:n], policy.tax_master.hsn_gst_rate[digits[:n]]
+    return None
 
 
 def price_tolerance(policy: Policy, po_price: Decimal) -> Decimal:

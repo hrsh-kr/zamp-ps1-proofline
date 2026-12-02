@@ -22,3 +22,17 @@ risk:
 
 approvals:
   second_approver_over_inr: 500000.00
+
+tax_master:
+  # The GST rate the buyer's tax master expects for each HSN it buys. Illustrative values for the
+  # demo company, not a legal rate schedule: a real deployment syncs this from the ERP's tax setup.
+  # A line whose HSN isn't listed here isn't checked.
+  hsn_gst_rate:
+    "3920": 18   # plastic film
+    "4819": 18   # cartons and boxes
+    "7318": 18   # bolts, nuts, washers
+    "8414": 18   # fans
+    "8536": 18   # switchgear (MCBs)
+    "8537": 18   # distribution boards
+    "8544": 18   # insulated cable
+    "9405": 18   # LED lighting

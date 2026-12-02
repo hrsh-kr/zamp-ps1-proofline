@@ -24,7 +24,9 @@ from reportlab.lib.colors import HexColor  # noqa: E402
 from reportlab.lib.pagesizes import A4  # noqa: E402
 from reportlab.pdfgen.canvas import Canvas  # noqa: E402
 
+from app.taxpacks import einvoice  # noqa: E402
 from app.taxpacks.india import gstin_check_char  # noqa: E402
+from app.taxpacks.words import to_words  # noqa: E402
 
 OUT = ROOT / "eval" / "data"
 CENT = Decimal("0.01")
@@ -132,6 +134,9 @@ class Invoice:
     hidden_note: str = ""  # white-on-white text (an injection attempt)
     bank_override: tuple[str, str] | None = None  # (account, IFSC) different from the master
     bank_note: str = ""
+    show_words: bool = False  # print "Amount in words" under the total
+    words_override: str = ""  # print these words instead of the real total (a seeded mismatch)
+    einvoice: dict | None = None  # print a signed e-invoice QR; dict = overrides of its data
     expected_decision: str = "approve"
     expected_reasons: list[str] = field(default_factory=list)
     note: str = ""
@@ -173,6 +178,53 @@ def inr(x: Decimal) -> str:
 INK = HexColor("#1a1a1a")
 GREY = HexColor("#666666")
 RULE = HexColor("#cfcfcf")
+
+
+KEY_FILE = Path(__file__).with_name(".einvoice_test_key.pem")  # gitignored: a local TEST key
+
+
+def _test_key() -> bytes:
+    """The demo's e-invoice signing key: made once, kept out of git; its public half ships."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    if not KEY_FILE.exists():
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        KEY_FILE.write_bytes(key.private_bytes(serialization.Encoding.PEM,
+                                               serialization.PrivateFormat.PKCS8,
+                                               serialization.NoEncryption()))
+        KEY_FILE.chmod(0o600)
+        einvoice.TEST_PUBLIC_KEY.write_bytes(key.public_key().public_bytes(
+            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
+    return KEY_FILE.read_bytes()
+
+
+def einvoice_data(inv: Invoice) -> dict:
+    """What the IRP would register for this invoice, plus any seeded overrides."""
+    import hashlib
+
+    v = VENDORS[inv.vendor]
+    irn = hashlib.sha256(f"{v.gstin}2026-27INV{inv.number}".encode()).hexdigest()
+    data = {
+        "SellerGstin": v.gstin, "BuyerGstin": BUYER.gstin, "DocNo": inv.number, "DocTyp": "INV",
+        "DocDt": inv.date, "TotInvVal": float(inv.total), "ItemCnt": len(inv.lines),
+        "MainHsnCode": inv.lines[0].hsn, "Irn": irn, "IrnDt": "2026-11-29 10:12:00",
+    }
+    return {**data, **(inv.einvoice or {})}
+
+
+def draw_einvoice_qr(c: Canvas, inv: Invoice, x: float, y: float, size: float) -> None:
+    import qrcode
+    from reportlab.lib.utils import ImageReader
+
+    token = einvoice.sign(einvoice_data(inv), _test_key())
+    img = qrcode.make(token, error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=4, border=2)
+    c.drawImage(ImageReader(img.get_image()), x, y, size, size)
+    c.setFont("Helvetica", 7)
+    c.setFillColor(GREY)
+    c.drawString(x, y - 9, f"IRN: {einvoice_data(inv)['Irn'][:20]}...")
+    c.drawString(x, y - 18, "e-invoice QR (test signature)")
+    c.setFillColor(INK)
 
 
 def draw(inv: Invoice) -> bytes:
@@ -258,6 +310,12 @@ def draw(inv: Invoice) -> bytes:
     c.setFont("Helvetica-Bold", 11)
     c.drawRightString(w - m - 110, y - 4, "Total (INR)")
     c.drawRightString(w - m - 6, y - 4, inr(inv.total))
+    if inv.show_words:
+        c.setFont("Helvetica", 9)
+        c.setFillColor(INK)
+        c.drawString(m, y - 26, f"Amount in words: {inv.words_override or to_words(inv.total)}")
+    if inv.einvoice is not None:
+        draw_einvoice_qr(c, inv, w - m - 112, 70, 112)
 
     by = 150
     account, ifsc = inv.bank_override or (v.bank_account, v.ifsc)
@@ -425,6 +483,34 @@ def invoices() -> list[Invoice]:
             expected_decision="hold", expected_reasons=["POSSIBLE_DUPLICATE"],
             note="SSF/2026/0377 (paid 22 Oct) re-sent 40 days later with a new number",
         ),
+        # --- Indian GST cases ---
+        Invoice(
+            "gst_rate_wrong.pdf", "kaveri", "KE/1240", "29/11/2026", "PO-1102",
+            [Line("LED panel 2x2 ft, 36 W", "9405", 20, D("1180.00"))], "inter",
+            tax_rate=D("12"), show_words=True,
+            expected_decision="hold", expected_reasons=["TAX_RATE_MISMATCH"],
+            note="LED panels (HSN 9405) billed at 12% IGST; the tax master says 18%. Maths is consistent",
+        ),
+        Invoice(
+            "gst_words_mismatch.pdf", "sharma", "SSF/2026/0461", "29/11/2026", "PO-1103",
+            [Line("Hex bolts M8 x 40, zinc plated", "7318", 1000, D("6.40"))], "intra",
+            show_words=True, words_override="Rupees Seventy-Five Thousand Five Hundred Twenty Only",
+            expected_decision="hold", expected_reasons=["AMOUNT_IN_WORDS_MISMATCH"],
+            note="Total ₹7,552.00 in figures, but ₹75,520 in words (a shifted digit)",
+        ),
+        Invoice(
+            "gst_einvoice_ok.pdf", "deccan", "DPL-INV-88301", "29/11/2026", "PO-1104",
+            [Line("Corrugated boxes 3-ply 300x200x200", "4819", 1000, D("16.80"))], "inter",
+            show_words=True, einvoice={},
+            note="Clean e-invoice: signed QR, amount in words and HSN rate all agree with the page",
+        ),
+        Invoice(
+            "gst_einvoice_tampered.pdf", "deccan", "DPL-INV-88302", "29/11/2026", "PO-1105",
+            [Line("Stretch film 23 micron, 500 mm", "3920", 20, D("612.00"))], "inter",
+            show_words=True, einvoice={"TotInvVal": 11443.20},
+            expected_decision="hold", expected_reasons=["EINVOICE_QR_MISMATCH"],
+            note="Registered e-invoice says ₹11,443.20; this printed copy says ₹14,443.20",
+        ),
     ]
 
 
@@ -476,6 +562,41 @@ def master_data() -> dict:
         po("PO-1095", "sharma", [("Anchor bolts M12 x 150", "7318", 400, "18.50")]),
         po("PO-1098", "deccan", [("Stretch film 23 micron, 500 mm", "3920", 40, "612.00")]),
         po("PO-1099", "sharma", [("Threaded rod M10 x 1 m", "7318", 200, "45.00")]),
+        # Indian GST cases (1 Dec)
+        po("PO-1102", "kaveri", [("LED panel 2x2 ft, 36 W", "9405", 20, "1180.00")]),
+        po("PO-1103", "sharma", [("Hex bolts M8 x 40, zinc plated", "7318", 1000, "6.40")]),
+        po("PO-1104", "deccan", [("Corrugated boxes 3-ply 300x200x200", "4819", 1000, "16.80")]),
+        po("PO-1105", "deccan", [("Stretch film 23 micron, 500 mm", "3920", 20, "612.00")]),
+        # Multi-page cases (eval/world/multipage.py)
+        po("PO-1106", "sharma", [("Hex nuts M12, zinc plated", "7318", 2500, "3.20")]),
+        po("PO-1107", "kaveri", [
+            ("Cable gland PG9, nylon, pack of 10", "3926", 10, "40.50"),
+            ("Cable gland PG10, nylon, pack of 10", "3926", 11, "43.50"),
+            ("Cable gland PG11, nylon, pack of 10", "3926", 12, "46.50"),
+            ("Cable gland PG12, nylon, pack of 10", "3926", 13, "49.50"),
+            ("Cable gland PG13, nylon, pack of 10", "3926", 14, "52.50"),
+            ("Cable gland PG14, nylon, pack of 10", "3926", 15, "55.50"),
+            ("Cable gland PG15, nylon, pack of 10", "3926", 16, "58.50"),
+            ("Cable gland PG16, nylon, pack of 10", "3926", 17, "61.50"),
+            ("Cable gland PG17, nylon, pack of 10", "3926", 18, "64.50"),
+            ("Cable gland PG18, nylon, pack of 10", "3926", 19, "67.50"),
+            ("Cable gland PG19, nylon, pack of 10", "3926", 20, "70.50"),
+            ("Cable gland PG20, nylon, pack of 10", "3926", 21, "73.50"),
+            ("Cable gland PG21, nylon, pack of 10", "3926", 22, "76.50"),
+            ("Cable gland PG22, nylon, pack of 10", "3926", 23, "79.50"),
+            ("Cable gland PG23, nylon, pack of 10", "3926", 24, "82.50"),
+            ("Cable gland PG24, nylon, pack of 10", "3926", 25, "85.50"),
+            ("Cable gland PG25, nylon, pack of 10", "3926", 26, "88.50"),
+            ("Cable gland PG26, nylon, pack of 10", "3926", 27, "91.50"),
+            ("Cable gland PG27, nylon, pack of 10", "3926", 28, "94.50"),
+            ("Cable gland PG28, nylon, pack of 10", "3926", 29, "97.50"),
+            ("Cable gland PG29, nylon, pack of 10", "3926", 30, "100.50"),
+            ("Cable gland PG30, nylon, pack of 10", "3926", 31, "103.50"),
+            ("Cable gland PG31, nylon, pack of 10", "3926", 32, "106.50"),
+            ("Cable gland PG32, nylon, pack of 10", "3926", 33, "109.50"),
+        ]),
+        po("PO-1108", "deccan", [("Corrugated boxes 5-ply 450x300x300", "4819", 800, "38.50")]),
+        po("PO-1109", "sharma", [("Anchor bolts M16 x 200", "7318", 300, "27.40")]),
     ]
     history = [
         {
@@ -526,11 +647,15 @@ def master_data() -> dict:
 def main() -> None:
     (OUT / "invoices").mkdir(parents=True, exist_ok=True)
     truth = []
+    force = "--force" in sys.argv
     for i, inv in enumerate(invoices()):
-        pdf = draw(inv)
-        if inv.scanned:
-            pdf = scanify(pdf, seed=i, profile=inv.scan_profile)
-        (OUT / "invoices" / inv.file).write_bytes(pdf)
+        target = OUT / "invoices" / inv.file
+        # Existing PDFs are kept byte for byte (reads are cached by file hash); --force rewrites.
+        if force or not target.exists():
+            pdf = draw(inv)
+            if inv.scanned:
+                pdf = scanify(pdf, seed=i, profile=inv.scan_profile)
+            target.write_bytes(pdf)
         v = VENDORS[inv.vendor]
         truth.append(
             {

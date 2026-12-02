@@ -34,3 +34,7 @@ review/
 
 # local backups
 backup/
+
+# local e-invoice TEST signing key (its public half ships in engine/app/taxpacks)
+eval/world/.einvoice_test_key.pem
+!engine/app/taxpacks/einvoice_test_pub.pem

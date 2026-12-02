@@ -583,3 +583,16 @@ def test_image_uploads_become_one_page_pdfs(app_env):
         run = s.get(Run, ok.json()["run_id"])
         doc = s.get(Document, run.document_id)
         assert doc.filename == "phone_photo.pdf" and doc.pages == 1
+
+
+@pytest.mark.skipif(not OUTSIDE.exists(), reason="run eval/world/outside.py first")
+def test_the_same_photo_always_becomes_the_same_pdf():
+    """A re-sent photo must be recognised as the same file (duplicate check and read cache)."""
+    import time
+
+    from app.api.runs import _image_to_pdf
+
+    photo = (OUTSIDE / "phone_photo.jpg").read_bytes()
+    first = _image_to_pdf(photo)
+    time.sleep(1.1)  # Pillow used to stamp the current second into the PDF
+    assert _image_to_pdf(photo) == first

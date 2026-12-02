@@ -3,6 +3,7 @@
 import asyncio
 import io
 import json
+import time
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -104,7 +105,10 @@ def _image_to_pdf(data: bytes) -> bytes:
         if max(img.size) > 4000:  # keep phone photos to a sane size
             img.thumbnail((4000, 4000))
         out = io.BytesIO()
-        img.save(out, format="PDF", resolution=150)
+        # Fixed dates: the same photo must give the same PDF bytes, so a re-sent photo is recognised
+        # as the same file (duplicate check, read cache). Pillow stamps the current time otherwise.
+        fixed = time.gmtime(946684800)  # 1 Jan 2000; Pillow writes a struct_time as a PDF date
+        img.save(out, format="PDF", resolution=150, creationDate=fixed, modDate=fixed)
         return out.getvalue()
     except Exception as exc:
         raise HTTPException(

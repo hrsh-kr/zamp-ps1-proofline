@@ -421,3 +421,229 @@ def test_reader_b_seeing_two_invoice_numbers_also_flags_a_bundle():
         {"doc": {"invoice_numbers_by_page_reader_b": {"1": "KE/1230", "2": "KE/1230"}}}
     )
     assert "MULTIPLE_INVOICES" not in same
+
+
+# --- Indian GST checks (tax master rate, amount in words, e-invoice QR) --------------------
+
+
+def _rates(**table: str):
+    from app import policy as policy_mod
+
+    pol = policy_mod.parse(policy_mod.DEFAULT_YAML)
+    pol.tax_master.hsn_gst_rate = {k.lstrip("h"): Decimal(v) for k, v in table.items()}
+    return lambda hsn: policy_mod.expected_gst_rate(pol, hsn)
+
+
+def _with_hsn(f: dict, *hsns: str) -> dict:
+    for ln, h in zip(f["lines"], hsns, strict=False):
+        ln["hsn"] = _f(h)
+        ln["description"] = _f(f"item {h}")
+    return f
+
+
+def _gst(f: dict, rates, text: str = "") -> dict[str, dict]:
+    return {c.id: c for c in validate.gst_checks(f, rates, text)}
+
+
+def test_gst_rate_must_fit_the_tax_master_rate_for_the_hsn():
+    f = _with_hsn(facts(), "7318", "7318", "73181500")  # 8-digit HSN matches the 4-digit entry
+    assert _gst(f, _rates(h7318="18"))["gst_rate"].status == "pass"
+    bad = _gst(f, _rates(h7318="12"))["gst_rate"]
+    assert bad.status == "fail" and bad.reason == "TAX_RATE_MISMATCH" and "12%" in bad.detail
+    # An HSN missing from the tax master isn't checked at all (no row, no finding).
+    assert "gst_rate" not in _gst(_with_hsn(facts(), "9999", "9999", "9999"), _rates(h7318="18"))
+
+
+def test_gst_rate_handles_igst_and_mixed_slabs():
+    igst = _with_hsn(facts(tax=(("IGST", "18", "886.50"),)), "8544", "8544", "8544")
+    assert _gst(igst, _rates(h8544="18"))["gst_rate"].status == "pass"
+    mixed = _with_hsn(
+        facts(
+            tax=(("CGST", "9", "1"), ("SGST", "9", "1"), ("CGST", "2.5", "1"), ("SGST", "2.5", "1"))
+        ),
+        "8544",
+        "4819",
+        "4819",
+    )
+    assert _gst(mixed, _rates(h8544="18", h4819="5"))["gst_rate"].status == "pass"
+    assert (
+        _gst(mixed, _rates(h8544="18", h4819="18"))["gst_rate"].status == "fail"
+    )  # 5% charged, none expected
+
+
+def test_amount_in_words_must_match_the_figures():
+    ok = "Total 5,811.50 Amount in words: Rupees Five Thousand Eight Hundred Eleven and Fifty Paise Only"
+    assert _gst(facts(), _rates(), ok)["amount_words"].status == "pass"
+    shifted = (
+        "Amount in words: Rupees Fifty-Eight Thousand One Hundred Fifteen and Fifty Paise Only"
+    )
+    c = _gst(facts(), _rates(), shifted)["amount_words"]
+    assert c.status == "fail" and c.reason == "AMOUNT_IN_WORDS_MISMATCH" and "58,115.50" in c.detail
+    # Unreadable words (a typo) are reported, never guessed, and never hold the invoice.
+    typo = "Amount in words: Rupees Five Thousnd Only"
+    assert _gst(facts(), _rates(), typo)["amount_words"].status == "skip"
+    assert "amount_words" not in _gst(facts(), _rates(), "no words on this page")
+
+
+def test_words_parser_reads_lakh_crore_and_paise():
+    from app.taxpacks.words import from_words, to_words
+
+    for amount in ("5811.50", "1234567.05", "10000000", "0.75", "99999999.99"):
+        assert from_words(to_words(Decimal(amount))) == Decimal(amount)
+    assert from_words("INR Twelve Lakh Thirty Four Thousand Only") == Decimal("1234000")
+    assert from_words("Five Thousand Eleven Rupees Fifty Paise Only") == Decimal("5011.50")
+
+
+def _signed(data: dict) -> tuple[str, bytes]:
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    from app.taxpacks import einvoice
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pem = key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
+    pub = key.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+    )
+    return einvoice.sign(data, pem), pub
+
+
+def test_einvoice_qr_is_a_third_source_and_must_match():
+    from app.taxpacks import einvoice
+
+    data = {
+        "SellerGstin": "06ABSFS7310K1ZQ",
+        "BuyerGstin": COMPANY,
+        "DocNo": "SSF/2026/0412",
+        "DocDt": "18/11/2026",
+        "TotInvVal": 5811.5,
+        "Irn": "ab" * 32,
+    }
+    token, pub = _signed(data)
+    parsed = einvoice.parse(token, pub)
+    assert parsed and parsed["signature_valid"]
+    f = facts()
+    f["einvoice"] = {"found": True, **parsed}
+    assert _gst(f, _rates())["einvoice"].status == "pass"  # 5811.5 in the QR = 5,811.50 printed
+    f["einvoice"]["data"] = {**data, "TotInvVal": 4811.5}
+    c = _gst(f, _rates())["einvoice"]
+    assert c.status == "fail" and c.reason == "EINVOICE_QR_MISMATCH" and "total" in c.detail
+
+
+def test_einvoice_qr_with_a_bad_signature_holds_and_junk_is_ignored():
+    from app.taxpacks import einvoice
+
+    token, pub = _signed({"DocNo": "SSF/2026/0412", "TotInvVal": 5811.5})
+    head, body, sig = token.split(".")
+    forged = einvoice.parse(f"{head}.{body}.{sig[::-1]}", pub)
+    assert forged and forged["signature_valid"] is False
+    f = facts()
+    f["einvoice"] = {"found": True, **forged}
+    c = _gst(f, _rates())["einvoice"]
+    assert c.status == "fail" and "signature" in c.detail
+    assert einvoice.parse("not.a.token", pub) is None and einvoice.parse("plain text", pub) is None
+
+
+def test_packaged_policy_upgrade_becomes_a_new_version(session):
+    from app import policy as policy_mod
+    from app.master import PolicyVersion
+
+    session.add(
+        PolicyVersion(
+            version=1, yaml=policy_mod.DEFAULT_YAML.split("tax_master:")[0], author="system"
+        )
+    )
+    session.flush()
+    version, pol, _ = policy_mod.active(session)
+    assert version == 2 and pol.tax_master.hsn_gst_rate["7318"] == Decimal("18")
+    assert policy_mod.active(session)[0] == 2  # stable once upgraded
+
+
+def test_mixed_rate_invoices_are_checked_line_by_line_or_called_unverifiable():
+    # Lines at 18% and 5%: 3200 + 575 at 18% and 1150 at 5% → 679.50 + 57.50 = 737.00 tax.
+    f = _with_hsn(
+        facts(tax=(("CGST", "9", "368.50"), ("SGST", "9", "368.50")), total="5662.00"),
+        "7318",
+        "7318",
+        "4819",
+    )
+    checks = {
+        c["id"]: c
+        for c in validate.run_checks(f, COMPANY, TODAY, hsn_rate=_rates(h7318="18", h4819="5"))
+    }
+    assert (
+        checks["tax_amounts"]["status"] == "pass"
+        and "line by line" in checks["tax_amounts"]["detail"]
+    )
+    # Same invoice, HSNs unknown to the tax master: not a "mismatch", but honestly unverifiable (still holds).
+    unknown = {c["id"]: c for c in validate.run_checks(f, COMPANY, TODAY, hsn_rate=_rates())}
+    assert unknown["tax_amounts"]["reason"] == "TAX_NOT_VERIFIABLE"
+    # States 9% + 9% but charges exactly 12% of the subtotal: a plain mismatch, not "mixed rates".
+    wrong = facts(tax=(("CGST", "9", "295.50"), ("SGST", "9", "295.50")), total="5516.00")
+    plain = {c["id"]: c for c in validate.run_checks(wrong, COMPANY, TODAY, hsn_rate=_rates())}
+    assert plain["tax_amounts"]["reason"] == "TAX_AMOUNT_MISMATCH"
+
+
+def test_tax_type_is_judged_against_the_printed_buyer():
+    f = facts()  # Haryana vendor, CGST+SGST
+    f["fields"]["buyer_gstin"] = _f("27AAPFU0939F1ZV")  # a Maharashtra buyer: inter-state
+    checks = {c["id"]: c for c in validate.run_checks(f, COMPANY, TODAY)}
+    assert (
+        checks["tax_type"]["reason"] == "TAX_TYPE_MISMATCH"
+        and "buyer in" in checks["tax_type"]["detail"]
+    )
+    assert checks["buyer"]["reason"] == "NOT_ADDRESSED_TO_US"
+
+
+def test_reader_numbers_are_accepted_as_text():
+    from app.pipeline.schema import Extraction
+
+    ex = Extraction.model_validate(
+        {
+            "taxes": [
+                {
+                    "type": {"value": "IGST"},
+                    "rate_percent": {"value": 18},
+                    "amount": {"value": 1234.5},
+                }
+            ]
+        }
+    )
+    assert ex.taxes[0].rate_percent.value == "18" and ex.taxes[0].amount.value == "1234.5"
+
+
+def test_reader_b_text_of_the_wrong_kind_is_silence_not_a_dispute():
+    from app.pipeline import agree
+
+    f = facts()
+    b = {
+        "fields": {
+            "total": {"value": "Rupees Five Thousand Total (INR) Eight Hundred Eleven Only"},
+            "invoice_date": {"value": "SSF/2026/0412"},
+            "invoice_number": {"value": "SSF/2026/0412"},
+        },
+        "lines": [],
+        "taxes": [],
+    }
+    agree.corroborate(f, b)
+    assert f["fields"]["total"]["b_value"] is None and f["fields"]["total"][
+        "b_unreadable"
+    ].startswith("Rupees")
+    assert f["fields"]["total"]["trust"] == "SUPPORTED"  # digital PDF: its text layer carries it
+    assert f["fields"]["invoice_date"]["b_value"] is None
+    # A readable but different number is still a dispute.
+    g = facts()
+    agree.corroborate(g, {"fields": {"total": {"value": "5,911.50"}}, "lines": [], "taxes": []})
+    assert g["fields"]["total"]["trust"] == "DISPUTED"
+
+
+def test_numbers_are_found_on_the_page_by_value():
+    layer = _layer("Rate", "40.50", "Amount", "1,045.50", "Total", "405.00")
+    assert locate(layer, "40.5", numeric=True)["text"] == "40.50"
+    assert locate(layer, "1045.5", numeric=True)["text"] == "1,045.50"
+    assert locate(layer, "405", numeric=True)["text"] == "405.00"
+    assert (
+        locate(layer, "40.05", numeric=True) is None
+    )  # a different number is still not on the page

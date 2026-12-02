@@ -24,4 +24,6 @@ scp -i "$HOME/.ssh/proofline-key.pem" "$HERE/compose.prod.yml" "ec2-user@$IP:pro
 scp -i "$HOME/.ssh/proofline-key.pem" "$HERE/.env.prod" "ec2-user@$IP:proofline/.env"
 scp -i "$HOME/.ssh/proofline-key.pem" "$HERE/.Caddyfile.server" "ec2-user@$IP:proofline/Caddyfile.prod"
 "${SSH[@]}" 'chmod 600 proofline/.env proofline/Caddyfile.prod'
-"${SSH[@]}" 'cd proofline && docker compose up -d && docker image prune -f >/dev/null && docker compose ps --format "{{.Service}} {{.Status}}"'
+# Caddy reads its config (including the demo login) only at start, and its admin API is off, so
+# restart the web container every time: a changed login must take effect (a few seconds' blip).
+"${SSH[@]}" 'cd proofline && docker compose up -d && docker compose restart web >/dev/null && docker image prune -f >/dev/null && docker compose ps --format "{{.Service}} {{.Status}}"'

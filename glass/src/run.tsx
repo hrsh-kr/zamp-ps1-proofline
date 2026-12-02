@@ -279,6 +279,8 @@ const FINDING_STAGE: Record<string, string> = {
   DISPUTED_VALUE: "agree",
   TAX_ID_INVALID: "validate", TAX_ID_MISSING: "validate", TOTAL_MISMATCH: "validate", SUBTOTAL_MISMATCH: "validate",
   LINE_ARITHMETIC: "validate", TAX_TYPE_MISMATCH: "validate", TAX_AMOUNT_MISMATCH: "validate", DATE_IN_FUTURE: "validate",
+  TAX_RATE_MISMATCH: "validate", AMOUNT_IN_WORDS_MISMATCH: "validate", EINVOICE_QR_MISMATCH: "validate",
+  TAX_NOT_VERIFIABLE: "validate",
   DATE_INVALID: "validate", DATE_STALE: "validate", NOT_ADDRESSED_TO_US: "validate",
   VENDOR_BLOCKED: "vendor", VENDOR_NAME_MISMATCH: "vendor", VENDOR_TAX_ID_MISMATCH: "vendor", UNKNOWN_VENDOR: "vendor",
   VENDOR_NOT_ACTIVE: "vendor",

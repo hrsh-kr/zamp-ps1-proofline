@@ -14,8 +14,8 @@ The full talk track is in [03-demo-script.md](03-demo-script.md). This page is t
 
 1. Open https://d3ny6p7ry6rxiu.cloudfront.net on the hotspot and log in (user and password in
    `infra/deploy/.secrets`).
-2. Run the reset sequence from the demo script, "Before you start" step 1: full reset, the 18 invoices once
-   (cached, about a minute), then the ledger reset. Check: Scorecard 18/18, Dashboard 18 invoices, PO
+2. Run the reset sequence from the demo script, "Before you start" step 1: full reset, the 22 invoices once
+   (cached, about a minute), then the ledger reset. Check: Scorecard 22/22, Dashboard 22 invoices, PO
    ledger shows only the seeded history.
 3. Make fresh copies for the two live reads: `python3 eval/fresh_copy.py inv_clean_intra.pdf sig3_bank_change.pdf`.
    Upload these from `eval/data/fresh/`. Everything else can come from **Try a sample** on the Invoices

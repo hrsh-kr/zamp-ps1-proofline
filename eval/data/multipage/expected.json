@@ -1,0 +1,34 @@
+{
+  "mp_totals_last_page.pdf": {
+    "outcome": "approve",
+    "invoice_number": "SSF/2026/0470",
+    "vendor_gstin": "06ABSFS7310K1ZQ",
+    "subtotal": "8000.00",
+    "total": "9440.00",
+    "lines": 1
+  },
+  "mp_lines_span_pages.pdf": {
+    "outcome": "approve",
+    "invoice_number": "KE/1250",
+    "vendor_gstin": "33AJKPK2290F1ZD",
+    "subtotal": "42150.00",
+    "total": "49737.00",
+    "lines": 24
+  },
+  "mp_invoice_and_challan.pdf": {
+    "outcome": "approve",
+    "invoice_number": "DPL-INV-88320",
+    "vendor_gstin": "29AADCD5527Q1Z1",
+    "subtotal": "30800.00",
+    "total": "36344.00",
+    "lines": 1
+  },
+  "mp_cover_letter_first.pdf": {
+    "outcome": "approve",
+    "invoice_number": "SSF/2026/0472",
+    "vendor_gstin": "06ABSFS7310K1ZQ",
+    "subtotal": "8220.00",
+    "total": "9699.60",
+    "lines": 1
+  }
+}

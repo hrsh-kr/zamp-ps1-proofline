@@ -43,6 +43,30 @@
       "featured": true
     },
     {
+      "file": "gst_rate_wrong.pdf",
+      "note": "LED panels (HSN 9405) billed at 12% IGST; the tax master says 18%. Maths is consistent",
+      "expected": "hold",
+      "featured": true
+    },
+    {
+      "file": "gst_words_mismatch.pdf",
+      "note": "Total \u20b97,552.00 in figures, but \u20b975,520 in words (a shifted digit)",
+      "expected": "hold",
+      "featured": true
+    },
+    {
+      "file": "gst_einvoice_ok.pdf",
+      "note": "Clean e-invoice: signed QR, amount in words and HSN rate all agree with the page",
+      "expected": "approve",
+      "featured": true
+    },
+    {
+      "file": "gst_einvoice_tampered.pdf",
+      "note": "Registered e-invoice says \u20b911,443.20; this printed copy says \u20b914,443.20",
+      "expected": "hold",
+      "featured": true
+    },
+    {
       "file": "inv_clean_igst.pdf",
       "note": "Clean inter-state invoice (IGST)",
       "expected": "approve",

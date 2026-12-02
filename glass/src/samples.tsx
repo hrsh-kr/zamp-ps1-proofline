@@ -78,7 +78,7 @@ export function SampleMenu({ onPick, disabled }: { onPick: (file: File) => void;
       </button>
       {open && (
         <div role="menu" className="absolute right-0 z-20 mt-2 max-h-[70vh] w-[380px] overflow-auto rounded-xl border border-line bg-page shadow-card">
-          <div className="eyebrow px-3 pt-3 pb-1">Signature cases</div>
+          <div className="eyebrow px-3 pt-3 pb-1">Signature and Indian GST cases</div>
           <ul>{featured.map(item)}</ul>
           <div className="eyebrow border-t border-line px-3 pt-3 pb-1">More cases</div>
           <ul>{more.map(item)}</ul>

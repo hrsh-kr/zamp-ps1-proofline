@@ -6,13 +6,13 @@
 
 ## Before you start (5 minutes)
 
-1. **Reset so the Dashboard shows exactly the 18 demo runs and the ledger is clean.** Run from the repo
+1. **Reset so the Dashboard shows exactly the 22 demo runs and the ledger is clean.** Run from the repo
    root on a clean network (`C=https://d3ny6p7ry6rxiu.cloudfront.net`, login in `infra/deploy/.secrets`,
    admin token in `infra/deploy/.env.prod`):
    ```bash
    export PROOFLINE_BASIC_AUTH='user:pass' PROOFLINE_ADMIN_TOKEN='…'
    curl -u "$PROOFLINE_BASIC_AUTH" -H "X-Admin-Token: $PROOFLINE_ADMIN_TOKEN" -X POST "$C/api/admin/reset-demo?keep_runs=false"
-   python3 eval/live_run.py "$C"     # the 18 demo invoices once (cached reads, ~1 min)
+   python3 eval/live_run.py "$C"     # the 22 demo invoices once (cached reads, ~1 min)
    curl -u "$PROOFLINE_BASIC_AUTH" -H "X-Admin-Token: $PROOFLINE_ADMIN_TOKEN" -X POST "$C/api/admin/reset-demo?keep_runs=true"
    ```
    - The full reset (`keep_runs=false`) clears run history, so outside files and old fresh copies leave
@@ -21,7 +21,7 @@
      of the eval's approvals) but keeps the 18 runs for the Scorecard and Dashboard.
    - Locally: **PO ledger → Reset demo data**, then `python3 eval/live_run.py`.
    - Outside files (`eval/data/outside/`) stay out unless an interviewer asks; then they're live demos.
-   - Rehearsing the PO choice changes the Dashboard (sig2 shows as approved) while the Scorecard stays 18/18,
+   - Rehearsing the PO choice changes the Dashboard (sig2 shows as approved) while the Scorecard stays 22/22,
      because reviewer-resolved runs aren't scored. Run this reset again before recording.
 2. **Make fresh copies** for the two live moments, so they are real reads and the stage timeline
    visibly runs (8–20 s):
@@ -59,7 +59,7 @@ For the 5-minute video, keep the main demo as is; add ~30 s of the Mailbox page 
 | 2:45–3:15 | `sig4_rescan_duplicate.pdf` | "A paid invoice re-sent as a scan with a new number: **held as a possible duplicate**, side by side with the original." |
 | 3:15–3:35 | `sig2_two_pos.pdf` → choose PO-1090 | "No PO number and several open POs fit. It doesn't guess: '**Which PO is this for?**' The buyer answers right here, with a name and a reason; every check runs again and only then does it post. The answer is in the audit log and on the verdict." |
 | 3:35–4:05 | (talking over the PO ledger page) | "Three choices on purpose. Equal partial invoices on one PO hold, because they look like a resubmission. Scans are approved only when both readers agree. A bank change is always a call-back. It fails closed: errors, timeouts and disagreements hold, never approve." |
-| 4:05–4:35 | Scorecard | "On the server, all 18 demo invoices: 18 of 18 as expected, zero wrong approvals, 240 of 240 fields, under ten seconds and about 1.3 cents each. It's a smoke test on invoices I made: zero in 18 still allows up to about 15%. Real accuracy needs real invoices." |
+| 4:05–4:35 | Scorecard | "On the server, all 22 demo invoices: 22 of 22 as expected, zero wrong approvals, 288 of 288 fields, under ten seconds and about 1.3 cents each. It's a smoke test on invoices I made: zero in 22 still allows up to about 13%. That's why I also ran 56 invoices from someone else's Indian GST dataset: none approved, every injection attack ignored." |
 | 4:35–5:00 | Back to the `sig3` verdict card | "So the dangerous invoice, the perfect-looking one paying a new account, is the one it stops. Thanks." |
 
 ## Live interview order (happy path → 4 edge cases → depth)
@@ -74,6 +74,10 @@ For the 5-minute video, keep the main demo as is; add ~30 s of the Mailbox page 
 5b. **If they upload their own invoice:** unknown vendors, other tax layouts, photos (JPG/PNG), corrupt or
    password-protected files and very long PDFs all end in a specific hold with a question, never an error
    page (tested: `eval/data/outside/`, results in `eval/out/outside_run_ec2.txt`).
+5c. **Indian GST depth (strong for this audience):** `gst_rate_wrong` (12% on an 18% HSN: the maths is
+   consistent, only the tax master catches it), `gst_words_mismatch` (₹7,552 in figures, ₹75,520 in words),
+   `gst_einvoice_tampered` (the signed e-invoice QR says ₹11,443.20, the copy says ₹14,443.20), then
+   `gst_einvoice_ok` (all three agree: approved). All four are in **Try a sample**.
 6. **If asked for more:** `inv_math_error.pdf` (the maths in the explanation), `inv_wrong_tax_type.pdf`
    (IGST vs CGST+SGST from GSTIN state codes), `scan_heavy_blur.pdf` (a scan approved only because
    both readers agree), `inv_repeat_purchase.pdf` (*not* a duplicate: a different PO).
@@ -91,7 +95,7 @@ For the 5-minute video, keep the main demo as is; add ~30 s of the Mailbox page 
   just lowers the score, because real duplicates do come back weeks later.
 - **Rejects only on trusted values:** an outright reject (duplicate, blocked vendor) needs values
   found on the page; otherwise it's a hold.
-- **Honest numbers:** smoke test, ≈15% bound at n=18, list prices not billing data. On scans,
+- **Honest numbers:** smoke test, ≈13% bound at n=22, list prices not billing data. On scans,
   "found on the page" and "readers agree" both lean on Textract, so they aren't independent there.
 - **Claude wasn't available** on Bedrock for this AWS account (Marketplace agreement), so Qwen3-VL
   is Reader A behind an adapter. Nova Pro was tested and invented three whole invoices from one image,
@@ -119,10 +123,12 @@ For the 5-minute video, keep the main demo as is; add ~30 s of the Mailbox page 
 | What happens after a hold? | It lands on the **Review** page, grouped by who must answer (Treasury, Buyer, AP clerk, Vendor) with the one question. "Which PO?" is answered in the app: the reviewer picks one of the listed POs with a name and reason, every check runs again, and the answer goes into the hash-chained audit log. Bank changes, duplicates and over-billing are deliberately *not* overridable in the app yet: recording a call-back (who, when, which number on file) is the next step. A hold never posts anything. |
 | What would you build next? | In order: shadow mode on real invoices (the only way to measure accuracy), a real mail connector with SPF/DKIM, an ERP adapter in place of the seeded tables, SSO roles with segregation of duties, bundle splitting, self-resolving holds (re-check when a goods receipt arrives), the policy what-if, e-invoice QR as a third reader. |
 | Why Qwen3-VL and Textract, not Claude? | Claude wasn't available on this AWS account's Bedrock (Marketplace agreement), so Qwen3-VL is Reader A behind an adapter; swapping it is one module. Textract is Reader B because it reads differently (OCR + expense model), which is what makes agreement meaningful. Nova Pro was tried and invented whole invoices. |
-| Why does code decide, not the model? | Same facts + same policy → same decision, recorded with the policy version, so it's auditable and testable (113 tests). Models are good readers and unreliable rule-followers on nested exceptions; here they only read, twice, and every value must be found on the page. |
-| What does "up to about 15%" mean? | With 0 wrong approvals in 18 cases, the 95% upper bound on the true wrong-approval rate is 1 − 0.05^(1/18) ≈ 15%. Small samples can't prove low error rates; that's why the next step is shadow mode on real invoices. |
+| Why does code decide, not the model? | Same facts + same policy → same decision, recorded with the policy version, so it's auditable and testable (130 tests). Models are good readers and unreliable rule-followers on nested exceptions; here they only read, twice, and every value must be found on the page. |
+| What does "up to about 13%" mean? | With 0 wrong approvals in 22 cases, the 95% upper bound on the true wrong-approval rate is 1 − 0.05^(1/22) ≈ 13%. Small samples can't prove low error rates; that's why the next step is shadow mode on real invoices. |
 | How does it scale? | Stateless API on Postgres; reads are cached by file hash, prompt version and model, so re-runs cost nothing; posting re-reads the PO balance under per-PO advisory locks with a unique (vendor, invoice number) backstop (tested with two invoices racing: one posts, one holds); the event log is hash-chained with a single writer. Throughput is bound by the readers (~10 s, parallel per invoice), so more workers scale it linearly; a daily spend cap holds instead of overspending. |
 | How do invoices arrive by email? | A simulated mailbox: a CSV standing in for the mail connector, with sender, time, subject, body and attachments. Each attachment is checked in received order. The sender must belong to the vendor the document resolves to; lookalike domains and unknown senders hold. It's risk-only: the email can never approve, and it never reaches a model (a prompt-injection vector). Real IMAP/SES intake is designed (doc 02 §B1). |
+| What's Indian-specific here? | GSTIN checksum and state code; CGST+SGST vs IGST from the two states; the GST rate per HSN from the buyer's tax master; amount in words with lakh/crore; the e-invoice QR (the IRP's signed JWT) as a third source; ₹1 round-off; Indian digit grouping. Designed, not built: reverse charge, composition dealers' Bill of Supply, place of supply. |
+| How do you know it works beyond your own invoices? | 56 invoices from another project's public Indian GST set (CC BY 4.0): 4 layouts incl. handwritten bill books, clean/scan/phone photo, Hindi and Kannada, and 24 prompt-injection attacks. Results in `eval/out/external_indian_gst.txt`. Plus outside files and multi-page cases. |
 | Why not n8n? | Cut for time on purpose: the hours went into correctness, the ledger and evaluation. The engine runs one function per stage, so an n8n wrapper is a thin layer (designed, doc 02 §14). |
 
 ## After the interview

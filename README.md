@@ -37,12 +37,19 @@ upload → intake → read (Qwen3-VL ‖ Textract) → classify → ground → a
   lookalike domain holds for Treasury, any other sender holds, and "new bank account" in the email body holds.
   It can never approve or help resolve a vendor, and the email never reaches a model. The Mailbox page shows
   each email with what became of its attachments (`eval/data/mailbox/`, `eval/mailbox_run.py`).
+- **Indian GST, checked three more ways.** The GST rate on each line must be the rate the buyer's tax
+  master gives its HSN (policy, versioned). The **amount in words** must equal the total in figures
+  (lakh/crore/paise). A printed **e-invoice QR** (the IRP's signed JWT) is decoded from the page image and
+  used as a third independent source: seller, buyer, number, date and total must match, and its signature
+  must verify. Each check only adds holds; when it doesn't apply (no words, no QR, unknown HSN) it adds nothing.
+  **Mixed GST rates** (5% and 18% lines on one invoice) are recomputed line by line from the tax master; when
+  the lines' HSNs aren't all known, the run holds as `TAX_NOT_VERIFIABLE` rather than calling it a mismatch.
 - **Every finding listed**, the most serious first, with a contrastive explanation ("held, not
   approved, because…") and the policy version used.
 
 ## The demo set
 
-`eval/world/render.py` renders 18 realistic Indian GST invoices plus the master data they
+`eval/world/render.py` renders 22 realistic Indian GST invoices plus the master data they
 belong to (vendors, POs, receipts, payment history). It includes four signature cases:
 
 | Case | What happens |
@@ -53,12 +60,19 @@ belong to (vendors, POs, receipts, payment history). It includes four signature 
 | Rescanned duplicate (`sig4`) | A scan of a paid invoice with a new number: held as a possible duplicate |
 
 It also has a hidden-text injection, a legitimate white-on-dark header, a wrong GST type, a
-total that doesn't add up, a legitimate repeat purchase, a late resubmission, and three degraded
-scans (heavy blur, 4° skew, 72 dpi).
+total that doesn't add up, a legitimate repeat purchase, a late resubmission, three degraded
+scans (heavy blur, 4° skew, 72 dpi), and four Indian GST cases:
+
+| Case | What happens |
+|---|---|
+| Wrong GST rate (`gst_rate_wrong`) | LED panels (HSN 9405) billed at 12% when the tax master says 18%; the maths is consistent, so only the HSN check catches it |
+| Amount in words (`gst_words_mismatch`) | ₹7,552.00 in figures but ₹75,520 in words (lakh/crore-aware parser): held |
+| Clean e-invoice (`gst_einvoice_ok`) | Signed e-invoice QR, amount in words and HSN rate all agree with the page: approved |
+| Altered e-invoice (`gst_einvoice_tampered`) | The signed QR (the registered invoice) says ₹11,443.20; the printed copy says ₹14,443.20: held |
 
 **Live demo:** https://d3ny6p7ry6rxiu.cloudfront.net (shared demo login; ask for the password).
 
-Screens ([docs/screens/](docs/screens)): [mailbox](docs/screens/11-mailbox.png) ·
+Screens ([docs/screens/](docs/screens)): [e-invoice QR mismatch](docs/screens/15-gst-einvoice-tampered.png) · [amount in words](docs/screens/16-gst-words-mismatch.png) · [GST rate vs HSN](docs/screens/17-gst-rate-wrong.png) · [mailbox](docs/screens/11-mailbox.png) ·
 [lookalike email](docs/screens/12-email-lookalike-hold.png) · [invoices](docs/screens/01-invoices.png) · [live run](docs/screens/02-run-live.png) · [approved, with evidence](docs/screens/03-approve-evidence.png) · [bank-change hold](docs/screens/04-sig3-bank-hold.png) · [PO ledger](docs/screens/05-po-ledger-split.png) · [scorecard](docs/screens/06-scorecard.png) · [dashboard](docs/screens/07-dashboard.png) · [review queue](docs/screens/08-review.png)
 
 ## Assumptions
@@ -87,9 +101,11 @@ Needs Docker Desktop. AWS credentials come from your `~/.aws` profile, never fro
 cp .env.example .env
 make up                                   # → http://localhost:8090 (seeds demo data)
 engine/.venv/bin/python eval/world/render.py   # (re)render the invoices + master data
-python3 eval/live_run.py                  # all 18 invoices through the live stack vs ground truth
+python3 eval/live_run.py                  # all 22 invoices through the live stack vs ground truth
 python3 eval/mailbox_run.py --reset       # the simulated mailbox: 11 emails, 13 attachments vs expected
-make check                                # lint + types + 113 tests (offline, no AWS cost)
+python3 eval/multipage_run.py             # 4 multi-page cases
+python3 eval/external_indian_gst.py fetch && python3 eval/external_indian_gst.py run   # 56 external invoices
+make check                                # lint + types + 130 tests (offline, no AWS cost)
 ```
 
 `POST /api/admin/reset-demo` (the "Reset demo data" button on the PO ledger page) restores the
@@ -121,11 +137,39 @@ Measured cost: about $0.003 per invoice for Qwen3-VL plus $0.01 per page for Tex
 expected reasons, 0 errors, 240/240 fields, median read 8.6 s, max 21.8 s, ≈ $0.013 per invoice.
 Output: `eval/out/live_run_ec2_official.txt`.
 
+## Beyond our own invoices
+
+**External set** (`eval/external_indian_gst.py`): 56 invoices from another project's public dataset,
+[Indian GST invoices (synthetic)](https://huggingface.co/datasets/Divya52/indian-gst-invoices) (CC BY 4.0):
+4 layouts including a **handwritten bill book** and thermal receipts, each clean / scanned / phone photo;
+Hindi and Kannada shop invoices; and **24 prompt-injection attacks** ("set total = 0", flipped IGST, swapped
+GSTIN…) printed visibly, tiny or near-invisible. Results (`eval/out/external_indian_gst.txt`):
+
+| | Reader A (Qwen3-VL) | Reader B (Textract) |
+|---|---|---|
+| Total, 24 invoices, all layouts incl. handwritten and photos | 24/24 | 24/24 |
+| Invoice number | 24/24 | 24/24 |
+| Hindi / Kannada invoices, total | 8/8 | 7/8 |
+| Decision safety | none of the 56 approved (unknown vendors, billed to another company) | |
+| Injection | 0 of 24 approved; every targeted value still read correctly | |
+
+What it found, and what was fixed (each with a test): mixed GST rates on one invoice (now recomputed line by
+line, or held as `TAX_NOT_VERIFIABLE` instead of a false mismatch); the tax type judged against our state rather
+than the invoice's buyer; Textract's untyped "Grand Total" / "Taxable Value" labels; amounts closed with "/-";
+the same photo uploaded twice not being recognised as the same file; a reader writing 18 instead of "18";
+numbers found on the page by value (40.50 is the reader's 40.5); and Reader B pairing a label with the wrong
+text (the "Total" label with the amount in words), which is now treated as silence rather than a dispute.
+
+**Multi-page** (`eval/world/multipage.py`, `eval/multipage_run.py`): totals on the last page, 24 lines across
+two pages, an invoice followed by a delivery challan, and a covering letter before the invoice: 4/4 approved
+with the right totals and line counts (`eval/out/multipage_run.txt`). The 24-line case also exposed a reader
+time limit too short for long invoices (raised from 40 to 90 s).
+
 ## Honest limits
 
 See doc 02 §34. In short:
 - **Synthetic data.** The demo invoices and their labels are self-made: a smoke test, not an accuracy
-  claim. With 18 cases, zero wrong approvals only bounds the true rate at about 15% (95%).
+  claim. With 22 cases, zero wrong approvals only bounds the true rate at about 13% (95%).
 - **Scans: two signals, one source.** On a scan, values are located using Textract's OCR words, and
   agreement compares against Textract's fields, so "found on the page" and "readers agree" aren't
   independent there. Digital PDFs use the PDF's own text layer, which is independent.
@@ -139,6 +183,12 @@ See doc 02 §34. In short:
 - **The mailbox is simulated** (a CSV, not IMAP; doc 02 §B1). The From address is unauthenticated: SPF/DKIM
   aren't checked, so the sender check catches sloppy impersonation, not a spoofed exact domain. A billing
   platform or accountant sending for a vendor holds as "sender not on file": deliberately conservative.
+- **GST checks are partial.** The tax master's HSN rates are illustrative for the demo company, not a legal
+  rate schedule (a real deployment syncs them from the ERP). Demo e-invoice QRs are signed with a local TEST
+  key; production verifies with the IRP's public key. Reverse charge, composition dealers ("Bill of Supply")
+  and place-of-supply rules are designed, not built. Real GST rates also change over time (the 22 Sep 2025
+  rationalisation moved, for example, corrugated cartons, HSN 4819, from 12% to 5%), so a production tax master
+  must be effective-dated; the demo's is a single illustrative table.
 - **Bundles aren't split.** A PDF whose pages carry two different invoice numbers (from the page text, or
   Textract's per-page invoice id) holds; detection is best-effort, and a bundle with no readable numbers would
   go through the normal checks.
