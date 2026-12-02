@@ -105,6 +105,11 @@ VENDORS = {
 }
 
 
+# GST by HSN where it differs from the invoice's rate (Nov 2026, after the 22 Sep 2025 rationalisation):
+# corrugated cartons and boxes are 5%. Everything else on the demo invoices is 18%.
+RATE_BY_HSN = {"4819": Decimal("5")}
+
+
 @dataclass
 class Line:
     description: str
@@ -145,13 +150,24 @@ class Invoice:
     def subtotal(self) -> Decimal:
         return sum((ln.amount for ln in self.lines), Decimal("0"))
 
+    def line_rate(self, ln: Line) -> Decimal:
+        return RATE_BY_HSN.get(ln.hsn, self.tax_rate)
+
     def taxes(self) -> list[tuple[str, Decimal, Decimal]]:
-        if self.tax_mode == "intra":
-            half = self.tax_rate / 2
-            amt = (self.subtotal * half / 100).quantize(CENT, ROUND_HALF_UP)
-            return [("CGST", half, amt), ("SGST", half, amt)]
-        amt = (self.subtotal * self.tax_rate / 100).quantize(CENT, ROUND_HALF_UP)
-        return [("IGST", self.tax_rate, amt)]
+        """One row per rate (per CGST/SGST pair intra-state): mixed-rate invoices list each."""
+        groups: dict[Decimal, Decimal] = {}
+        for ln in self.lines:
+            groups[self.line_rate(ln)] = groups.get(self.line_rate(ln), Decimal("0")) + ln.amount
+        rows: list[tuple[str, Decimal, Decimal]] = []
+        for rate in sorted(groups):
+            base = groups[rate]
+            if self.tax_mode == "intra":
+                half = rate / 2
+                amt = (base * half / 100).quantize(CENT, ROUND_HALF_UP)
+                rows += [("CGST", half, amt), ("SGST", half, amt)]
+            else:
+                rows.append(("IGST", rate, (base * rate / 100).quantize(CENT, ROUND_HALF_UP)))
+        return rows
 
     @property
     def total(self) -> Decimal:

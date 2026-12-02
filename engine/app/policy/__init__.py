@@ -1,6 +1,7 @@
 """Versioned policy. The active version is the highest in the `policies` table; the packaged
 default.yaml seeds version 1. Decisions store the version they were made under."""
 
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -39,9 +40,16 @@ class Approvals(BaseModel):
     second_approver_over_inr: Decimal = Field(ge=0)
 
 
+class RatePeriod(BaseModel):
+    model_config = {"populate_by_name": True}
+    from_: date = Field(alias="from")
+    rate: Decimal = Field(ge=0)
+
+
 class TaxMaster(BaseModel):
-    # GST rate (percent) the buyer's tax master expects for each HSN it buys. Not listed: not checked.
-    hsn_gst_rate: dict[str, Decimal] = Field(default_factory=dict)
+    # GST rate (percent) the buyer's tax master expects for each HSN it buys: one rate, or rate
+    # periods ("from" a date) when the rate changed. Not listed: not checked.
+    hsn_gst_rate: dict[str, Decimal | list[RatePeriod]] = Field(default_factory=dict)
 
 
 class Policy(BaseModel):
@@ -74,12 +82,20 @@ def active(session: Session) -> tuple[int, Policy, str]:
     return version, parse(row.yaml), row.yaml
 
 
-def expected_gst_rate(policy: Policy, hsn: str | None) -> tuple[str, Decimal] | None:
-    """The tax master's rate for an HSN, matching the longest listed prefix (8, 6 or 4 digits)."""
+def expected_gst_rate(
+    policy: Policy, hsn: str | None, on: date | None = None
+) -> tuple[str, Decimal] | None:
+    """The tax master's rate for an HSN on a date (the invoice's), matching the longest listed
+    prefix (8, 6 or 4 digits). Rates change: GST's 22 Sep 2025 rationalisation moved many items."""
     digits = "".join(ch for ch in (hsn or "") if ch.isdigit())
     for n in (8, 6, 4):
         if len(digits) >= n and digits[:n] in policy.tax_master.hsn_gst_rate:
-            return digits[:n], policy.tax_master.hsn_gst_rate[digits[:n]]
+            entry = policy.tax_master.hsn_gst_rate[digits[:n]]
+            if isinstance(entry, Decimal):
+                return digits[:n], entry
+            periods = sorted(entry, key=lambda p: p.from_)
+            current = [p for p in periods if on is None or p.from_ <= on]
+            return (digits[:n], current[-1].rate) if current else None
     return None
 
 

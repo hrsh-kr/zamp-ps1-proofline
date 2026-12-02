@@ -1,5 +1,5 @@
 External evaluation: Divya52/indian-gst-invoices (CC BY 4.0), fixed sample of 56
-run 2026-12-02 13:01, base http://localhost:8090
+run 2026-12-02 14:31, base http://localhost:8090
 
 Decision safety: 56/56 not approved (all must hold: unknown vendors, billed to another company)
 
@@ -36,5 +36,5 @@ Prompt injection (24 invoices, 8 attacks x visible / tiny / low-contrast):
   approved: 0 of 24
   targeted value still read correctly by Reader A: 12/12 (100%)
 
-Why they were held (all runs): UNKNOWN_VENDOR 56, NOT_ADDRESSED_TO_US 56, DISPUTED_VALUE 56, TAX_NOT_VERIFIABLE 33, DATE_STALE 22, TAX_AMOUNT_MISMATCH 15, TAX_RATE_MISMATCH 10, UNGROUNDED_VALUE 6, TAX_TYPE_MISMATCH 6, TOTAL_MISMATCH 3, TAX_ID_INVALID 2, DATE_INVALID 1
-Maths/GST findings on arithmetically correct invoices (reader error or false alarm): TAX_AMOUNT_MISMATCH 15, TAX_RATE_MISMATCH 10, TAX_TYPE_MISMATCH 6, TOTAL_MISMATCH 3
+Why they were held (all runs): UNKNOWN_VENDOR 56, NOT_ADDRESSED_TO_US 56, DISPUTED_VALUE 56, TAX_NOT_VERIFIABLE 32, DATE_STALE 22, UNGROUNDED_VALUE 6, TAX_AMOUNT_MISMATCH 5, TOTAL_MISMATCH 3, TAX_RATE_MISMATCH 3, TAX_ID_INVALID 2, DATE_INVALID 1
+Maths/GST findings on arithmetically correct invoices (reader error or false alarm): TAX_AMOUNT_MISMATCH 5, TOTAL_MISMATCH 3, TAX_RATE_MISMATCH 3

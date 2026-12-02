@@ -24,12 +24,14 @@ approvals:
   second_approver_over_inr: 500000.00
 
 tax_master:
-  # The GST rate the buyer's tax master expects for each HSN it buys. Illustrative values for the
-  # demo company, not a legal rate schedule: a real deployment syncs this from the ERP's tax setup.
-  # A line whose HSN isn't listed here isn't checked.
+  # The GST rate the buyer's tax master expects for each HSN it buys, applied on the invoice's date.
+  # A rate that changed is listed as periods. Values for the demo company's purchases; a real
+  # deployment syncs this from the ERP's tax setup. A line whose HSN isn't listed isn't checked.
   hsn_gst_rate:
     "3920": 18   # plastic film
-    "4819": 18   # cartons and boxes
+    "4819":      # corrugated cartons and boxes: 12% → 5% in the 22 Sep 2025 rationalisation
+      - {from: 2017-07-01, rate: 12}
+      - {from: 2025-09-22, rate: 5}
     "7318": 18   # bolts, nuts, washers
     "8414": 18   # fans
     "8536": 18   # switchgear (MCBs)

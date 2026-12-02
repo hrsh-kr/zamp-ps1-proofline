@@ -33,11 +33,9 @@ W, H = A4
 M = 42
 
 
-def taxes(sub: Decimal, mode: str) -> list[tuple[str, Decimal, Decimal]]:
-    if mode == "intra":
-        half = (sub * D("9") / 100).quantize(D("0.01"))
-        return [("CGST", D("9"), half), ("SGST", D("9"), half)]
-    return [("IGST", D("18"), (sub * D("18") / 100).quantize(D("0.01")))]
+def taxes(lines: list[Line], mode: str) -> list[tuple[str, Decimal, Decimal]]:
+    """Same rules as render.Invoice.taxes: per-HSN rates, one row per rate."""
+    return render.Invoice("x", "sharma", "x", "x", "x", lines, mode).taxes()
 
 
 def header(c: Canvas, vendor: str, number: str, date: str, po: str, page: int, pages: int) -> float:
@@ -85,7 +83,7 @@ def table(c: Canvas, lines: list[Line], y: float, start_no: int = 1) -> float:
 def totals_block(c: Canvas, vendor: str, lines: list[Line], mode: str, y: float) -> Decimal:
     v = VENDORS[vendor]
     sub = sum((ln.amount for ln in lines), D("0"))
-    tx = taxes(sub, mode)
+    tx = taxes(lines, mode)
     total = sub + sum(t[2] for t in tx)
     rows = [("Subtotal", sub)] + [(f"{n} @ {r.normalize()}%", a) for n, r, a in tx]
     c.setFont("Helvetica", 9)
@@ -208,7 +206,7 @@ def main() -> None:
     for name, case in cases().items():
         (OUT / name).write_bytes(case["pdf"])
         sub = sum((ln.amount for ln in case["lines"]), D("0"))
-        total = sub + sum(t[2] for t in taxes(sub, case["mode"]))
+        total = sub + sum(t[2] for t in taxes(case["lines"], case["mode"]))
         expected[name] = {"outcome": "approve", "invoice_number": case["number"],
                           "vendor_gstin": VENDORS[case["vendor"]].gstin, "subtotal": str(sub),
                           "total": str(total), "lines": len(case["lines"])}

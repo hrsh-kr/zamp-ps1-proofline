@@ -916,7 +916,7 @@ Part I says *how* the system is built. Part II answers four questions a reviewer
 | E20c | E-invoice QR disagrees with the printed copy (invoice edited after IRN) | India pack, QR read from the page image, RS256 verify | Hold `EINVOICE_QR_MISMATCH`; a bad signature also holds (built 2 Dec; demo QRs use a test key) |
 | E20d | Round-off line (₹168,849.75 → ₹168,850.00) | B5 total tolerance ₹1 | Accepted (built) |
 | E20f | Mixed GST rates on one invoice (5% and 18% lines) | B5 + tax master | Recomputed line by line when every HSN is known; otherwise hold `TAX_NOT_VERIFIABLE` (not a false "mismatch"). Found by the external evaluation, built 2 Dec |
-| E20g | Rates change over time (22 Sep 2025 rationalisation) | Tax master | Designed: effective-dated rates; demo uses one illustrative table |
+| E20g | Rates change over time (22 Sep 2025 rationalisation) | Tax master | Built 2 Dec: rate periods per HSN, applied on the invoice's date (cartons 12% → 5%) |
 | E20e | Reverse charge, composition dealer ("Bill of Supply"), place of supply ≠ buyer state | India pack | Designed, not built |
 
 ### Vendor & risk

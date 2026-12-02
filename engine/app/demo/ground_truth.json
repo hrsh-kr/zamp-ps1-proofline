@@ -72,11 +72,16 @@
       "taxes": [
         {
           "type": "IGST",
+          "rate": "5",
+          "amount": "2310.00"
+        },
+        {
+          "type": "IGST",
           "rate": "18",
-          "amount": "12722.40"
+          "amount": "4406.40"
         }
       ],
-      "total": "83402.40",
+      "total": "77396.40",
       "bank_account": "917020044518826",
       "ifsc": "UTIB0000562",
       "lines": [
@@ -162,16 +167,16 @@
       "taxes": [
         {
           "type": "CGST",
-          "rate": "9",
-          "amount": "3024.00"
+          "rate": "2.5",
+          "amount": "840.00"
         },
         {
           "type": "SGST",
-          "rate": "9",
-          "amount": "3024.00"
+          "rate": "2.5",
+          "amount": "840.00"
         }
       ],
-      "total": "39648.00",
+      "total": "35280.00",
       "bank_account": "917020044518826",
       "ifsc": "UTIB0000562",
       "lines": [
@@ -442,11 +447,11 @@
       "taxes": [
         {
           "type": "IGST",
-          "rate": "18",
-          "amount": "3465.00"
+          "rate": "5",
+          "amount": "962.50"
         }
       ],
-      "total": "22715.00",
+      "total": "20212.50",
       "bank_account": "917020044518826",
       "ifsc": "UTIB0000562",
       "lines": [
@@ -595,11 +600,16 @@
       "taxes": [
         {
           "type": "IGST",
+          "rate": "5",
+          "amount": "2310.00"
+        },
+        {
+          "type": "IGST",
           "rate": "18",
-          "amount": "12722.40"
+          "amount": "4406.40"
         }
       ],
-      "total": "83402.40",
+      "total": "77396.40",
       "bank_account": "917020044518826",
       "ifsc": "UTIB0000562",
       "lines": [
@@ -638,11 +648,16 @@
       "taxes": [
         {
           "type": "IGST",
+          "rate": "5",
+          "amount": "2310.00"
+        },
+        {
+          "type": "IGST",
           "rate": "18",
-          "amount": "12722.40"
+          "amount": "4406.40"
         }
       ],
-      "total": "83402.40",
+      "total": "77396.40",
       "bank_account": "917020044518826",
       "ifsc": "UTIB0000562",
       "lines": [
@@ -681,11 +696,16 @@
       "taxes": [
         {
           "type": "IGST",
+          "rate": "5",
+          "amount": "2310.00"
+        },
+        {
+          "type": "IGST",
           "rate": "18",
-          "amount": "12722.40"
+          "amount": "4406.40"
         }
       ],
-      "total": "83402.40",
+      "total": "77396.40",
       "bank_account": "917020044518826",
       "ifsc": "UTIB0000562",
       "lines": [
@@ -848,11 +868,11 @@
       "taxes": [
         {
           "type": "IGST",
-          "rate": "18",
-          "amount": "3024.00"
+          "rate": "5",
+          "amount": "840.00"
         }
       ],
-      "total": "19824.00",
+      "total": "17640.00",
       "bank_account": "917020044518826",
       "ifsc": "UTIB0000562",
       "lines": [

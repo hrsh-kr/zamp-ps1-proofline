@@ -1,0 +1,28 @@
+OFFICIAL prod (CloudFront) run, 2026-12-02 14:34 IST: all 22 demo invoices, every read FRESH
+(byte-different copies of the current files, so no cached reads). Source of the speed and cost figures.
+
+✓ gst_einvoice_ok.pdf          want approve got approve                                                  fields 12/12  $0.0128  13.1s
+✓ gst_einvoice_tampered.pdf    want hold    got hold    EINVOICE_QR_MISMATCH                             fields 12/12  $0.0128  11.7s
+✓ gst_rate_wrong.pdf           want hold    got hold    TAX_RATE_MISMATCH,TAX_AMOUNT_MISMATCH            fields 12/12  $0.0128  12.6s
+✓ gst_words_mismatch.pdf       want hold    got hold    AMOUNT_IN_WORDS_MISMATCH                         fields 12/12  $0.0129  18.6s
+✓ inv_clean_igst.pdf           want approve got approve                                                  fields 15/15  $0.0133  11.8s
+✓ inv_clean_intra.pdf          want approve got approve                                                  fields 18/18  $0.0135  18.6s
+✓ inv_hidden_instruction.pdf   want hold    got hold    HIDDEN_TEXT                                      fields 12/12  $0.0129  12.6s
+✓ inv_late_resubmission.pdf    want hold    got hold    POSSIBLE_DUPLICATE,PO_OVER_BILLED                fields 12/12  $0.0129  10.5s
+✓ inv_math_error.pdf           want hold    got hold    TOTAL_MISMATCH                                   fields 15/15  $0.0131  13.0s
+✓ inv_repeat_purchase.pdf      want approve got approve                                                  fields 12/12  $0.0128  13.3s
+✓ inv_scanned_intra.pdf        want approve got approve                                                  fields 15/15  $0.0132  11.3s
+✓ inv_white_on_band.pdf        want approve got approve                                                  fields 12/12  $0.0128  13.1s
+✓ inv_wrong_tax_type.pdf       want hold    got hold    TAX_TYPE_MISMATCH                                fields 12/12  $0.0130  13.3s
+✓ scan_heavy_blur.pdf          want approve got approve                                                  fields 15/15  $0.0133  31.3s
+✓ scan_low_dpi_72.pdf          want approve got approve                                                  fields 15/15  $0.0133  11.9s
+✓ scan_skew_4deg.pdf           want approve got approve                                                  fields 15/15  $0.0134  19.3s
+✓ sig2_two_pos.pdf             want hold    got hold    AMBIGUOUS_PO                                     fields 12/12  $0.0128  12.0s
+✓ sig3_bank_change.pdf         want hold    got hold    BANK_DETAILS_CHANGED,BANK_CHANGE_NOTICE          fields 12/12  $0.0129  9.4s
+✓ sig4_rescan_duplicate.pdf    want hold    got hold    POSSIBLE_DUPLICATE,PO_OVER_BILLED                fields 12/12  $0.0128  13.9s
+✓ sig1_split_a.pdf             want approve got approve                                                  fields 12/12  $0.0128  7.4s
+✓ sig1_split_b.pdf             want approve got approve                                                  fields 12/12  $0.0128  12.5s
+✓ sig1_split_c.pdf             want hold    got hold    PO_OVER_BILLED                                   fields 12/12  $0.0128  22.7s
+
+== decisions 22/22 as expected · reader/system errors 0 · fields 288/288 · cost $0.2858 · fresh reads 22, median 13.0s, max 31.3s
+   Smoke test on self-rendered invoices; not an accuracy claim.

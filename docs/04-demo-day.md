@@ -56,7 +56,7 @@ The full talk track is in [03-demo-script.md](03-demo-script.md). This page is t
 | Engine (Python, FastAPI) | `engine/` (tests in `engine/tests/`, `make check`) |
 | Web app (React) | `glass/` (built-in samples in `glass/public/samples/`, made by `eval/world/samples.py`) |
 | Demo data and evals | `eval/` (invoices, outside files, mailbox, scripts); results in `eval/out/`, the final prod run in `eval/out/final-2026-11-30/` (cached reads: it checks decisions, not speed or cost) |
-| Numbers to quote for speed and cost | Only the official all-fresh run, `eval/out/live_run_ec2_official.txt`: median read 8.6 s, max 21.8 s, about 1.3 cents per invoice |
+| Numbers to quote for speed and cost | Only the official all-fresh run, `eval/out/live_run_prod_fresh_2026-12-02.txt` (22 invoices): median read 13.0 s, max 31.3 s, about 1.3 cents per invoice |
 | Design docs | `docs/01-problem-definition.md`, `docs/02-architecture.md`, `docs/03-demo-script.md`, this file |
 | Deploy scripts | `infra/deploy/` (ship, CloudFront, password rotation), budgets in `infra/budget/` |
 | **Secrets (never share)** | `infra/deploy/.secrets` (login), `.env.prod` (admin token, origin secret), `.Caddyfile.server`, `.instance`, `.cloudfront`; SSH key `~/.ssh/proofline-key.pem`; AWS credentials in `~/.aws` |

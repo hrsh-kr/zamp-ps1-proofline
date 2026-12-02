@@ -22,7 +22,7 @@ from app.config import get_settings
 from app.db import session_scope
 from app.models import Document, ReaderResult, Run
 from app.pipeline import agree, classify, decide, ground, ledger, sender, validate
-from app.pipeline.normalize import parse_money, squash
+from app.pipeline.normalize import parse_date, parse_money, squash
 from app.pipeline.schema import HEADER_FIELDS, Extraction
 from app.pipeline.textlayer import TextLayer, read_text_layer
 from app.readers import qwen, textract
@@ -396,11 +396,13 @@ def st_validate(ctx: Ctx) -> dict[str, Any]:
     with session_scope() as db:
         _, pol, _ = policy_mod.active(db)
     ctx.facts["einvoice"] = _read_einvoice(ctx)
+    # Rates in force on the invoice's own date (else the run's date).
+    invoice_day = parse_date((ctx.facts["fields"].get("invoice_date") or {}).get("value")) or as_of
     checks = validate.run_checks(
         ctx.facts,
         s.company_gstin,
         as_of,
-        hsn_rate=lambda hsn: policy_mod.expected_gst_rate(pol, hsn),
+        hsn_rate=lambda hsn: policy_mod.expected_gst_rate(pol, hsn, invoice_day),
         page_text=ctx.ground_text,
     )
     ctx.facts["checks"] = checks

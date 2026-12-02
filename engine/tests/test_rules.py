@@ -647,3 +647,66 @@ def test_numbers_are_found_on_the_page_by_value():
     assert (
         locate(layer, "40.05", numeric=True) is None
     )  # a different number is still not on the page
+
+
+def test_full_rate_on_a_half_row_is_understood_and_a_real_overcharge_still_fails():
+    # Reader gives "CGST 18%" for a row that carries 9% (443.25 = 9% of 4,925): not a mismatch.
+    ok = facts(tax=(("CGST", "18", "443.25"), ("SGST", "18", "443.25")))
+    checks = {c["id"]: c for c in validate.run_checks(ok, COMPANY, TODAY)}
+    assert checks["tax_amounts"]["status"] == "pass"
+    # Rows that really charge 18% each (double tax) still fail, and so does the total.
+    bad = facts(tax=(("CGST", "18", "886.50"), ("SGST", "18", "886.50")), total="6698.00")
+    checks = {c["id"]: c for c in validate.run_checks(bad, COMPANY, TODAY)}
+    assert checks["tax_amounts"]["reason"] == "TAX_AMOUNT_MISMATCH"
+
+
+def test_rows_at_several_rates_are_mixed_and_rates_print_plainly():
+    f = facts(
+        tax=(
+            ("CGST", "2.5", "1"),
+            ("SGST", "2.5", "1"),
+            ("CGST", "9", "300"),
+            ("SGST", "9", "300"),
+        ),
+        total="5527.00",
+    )
+    checks = {c["id"]: c for c in validate.run_checks(f, COMPANY, TODAY)}
+    assert (
+        checks["tax_amounts"]["reason"] == "TAX_NOT_VERIFIABLE"
+        and "5%, 18%" in checks["tax_amounts"]["detail"]
+    )
+    assert validate._pct(Decimal("10")) == "10%" and validate._pct(Decimal("2.50")) == "2.5%"
+
+
+def test_an_unreadable_buyer_gstin_skips_the_supply_type_instead_of_assuming_our_state():
+    f = facts(tax=(("IGST", "18", "886.50"),), total="5811.50")
+    f["fields"]["buyer_gstin"] = _f("29SWMF00485Q9ZD")  # an O read as 0: not a valid GSTIN
+    checks = {c["id"]: c for c in validate.run_checks(f, COMPANY, TODAY)}
+    assert checks["tax_type"]["status"] == "skip"
+
+
+def test_tax_master_rates_follow_the_invoice_date():
+    from datetime import date
+
+    from app import policy as policy_mod
+
+    pol = policy_mod.parse(policy_mod.DEFAULT_YAML)
+    # Corrugated cartons: 12% until the 22 Sep 2025 rationalisation, 5% from that day.
+    assert policy_mod.expected_gst_rate(pol, "48191010", date(2025, 9, 21))[1] == Decimal("12")
+    assert policy_mod.expected_gst_rate(pol, "4819", date(2025, 9, 22))[1] == Decimal("5")
+    assert (
+        policy_mod.expected_gst_rate(pol, "4819", date(2017, 1, 1)) is None
+    )  # before GST: no rate
+    assert policy_mod.expected_gst_rate(pol, "7318", date(2026, 11, 1))[1] == Decimal("18")
+
+
+def test_unreadable_buyer_gstin_and_combined_rate_overcharge_never_approve():
+    # Invalid printed buyer GSTIN: the supply type is skipped, but it isn't ours, so it holds.
+    f = facts(tax=(("IGST", "18", "886.50"),), total="5811.50")
+    f["fields"]["buyer_gstin"] = _f("29SWMF00485Q9ZD")
+    d = decide.decide(checked(f))
+    assert d["outcome"] == "hold" and "NOT_ADDRESSED_TO_US" in d["reasons"]
+    # CGST and SGST each charged at the full 18% (amounts really doubled): held as a mismatch.
+    g = facts(tax=(("CGST", "18", "886.50"), ("SGST", "18", "886.50")), total="6698.00")
+    d = decide.decide(checked(g))
+    assert d["outcome"] == "hold" and {"TAX_AMOUNT_MISMATCH", "TOTAL_MISMATCH"} & set(d["reasons"])

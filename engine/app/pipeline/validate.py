@@ -49,8 +49,19 @@ def _v(facts: dict[str, Any], name: str) -> str | None:
     return f.get("value")
 
 
+def _row_rate(ttype: str, rate: Decimal) -> Decimal:
+    """The share of the taxable value a tax row carries. IGST r is r. A CGST/SGST row normally
+    prints half the slab (9% of an 18% supply); when the rate given for it is itself a slab and
+    doubling it isn't (18 → 36), the reader put the combined rate on the half row: use half."""
+    if "IGST" in ttype:
+        return rate
+    if rate * 2 in GST_SLABS or rate not in GST_SLABS:
+        return rate
+    return rate / 2
+
+
 def _slabs(taxes: list[dict[str, Any]]) -> set[Decimal]:
-    """The GST rates an invoice charges: IGST r → r; CGST r + SGST/UTGST r → 2r."""
+    """The GST rates an invoice charges: IGST r → r; CGST/SGST rows → twice their share."""
     out: set[Decimal] = set()
     for t in taxes:
         ttype = (t["type"]["value"] or "").upper()
@@ -60,12 +71,12 @@ def _slabs(taxes: list[dict[str, Any]]) -> set[Decimal]:
         if "IGST" in ttype:
             out.add(rate)
         elif "CGST" in ttype:
-            out.add(rate * 2)
+            out.add(_row_rate(ttype, rate) * 2)
     return out
 
 
 def _pct(rate: Decimal) -> str:
-    return f"{rate.normalize()}%"
+    return f"{format(rate.normalize(), 'f')}%"  # normalize() alone prints 10 as 1E+1
 
 
 def _norm_gstin(s: str) -> str:
@@ -444,11 +455,14 @@ def run_checks(
         if amt is not None:
             tax_sum += amt
         if subtotal is not None and rate is not None and amt is not None:
-            expected = (subtotal * rate / 100).quantize(Decimal("0.01"))
+            share = _row_rate(ttype, rate)
+            expected = (subtotal * share / 100).quantize(Decimal("0.01"))
             if abs(expected - amt) > TAX_TOL:
                 bad_tax.append(
-                    f"{ttype} {rate}% of {inr(subtotal)} is {inr(expected)}, printed {inr(amt)}"
+                    f"{ttype} {_pct(share)} of {inr(subtotal)} is {inr(expected)}, printed {inr(amt)}"
                 )
+    # Tax rows at more than one rate (5% and 18% rows): "rate x whole subtotal" doesn't apply.
+    mixed_rows = len(_slabs(taxes)) > 1
     # Line by line, when the tax master knows every line's HSN: Indian invoices often mix rates
     # (5% on some lines, 18% on others), so "one rate x subtotal" isn't the right test for them.
     per_line: list[Decimal] = []
@@ -474,10 +488,24 @@ def run_checks(
                 ["taxes", "lines"],
             )
         )
+    elif taxes and mixed_rows and subtotal:
+        add(
+            Check(
+                "tax_amounts",
+                "Tax amounts are correct",
+                "fail",
+                f"The invoice taxes lines at {', '.join(_pct(r) for r in sorted(_slabs(taxes)))}, and their HSNs "
+                "aren't all in the tax master, so the tax can't be recomputed line by line.",
+                "TAX_NOT_VERIFIABLE",
+                ["taxes", "lines"],
+            )
+        )
     elif taxes and bad_tax and subtotal:
         effective = tax_sum / subtotal * 100
         one_rate = any(abs(effective - r) <= Decimal("0.05") for r in GST_SLABS)
-        if one_rate:
+        # Mixed rates pull the effective rate BELOW the highest rate printed; above it is an overcharge.
+        overcharge = bool(_slabs(taxes)) and effective > max(_slabs(taxes)) + Decimal("0.05")
+        if one_rate or overcharge:
             add(
                 Check(
                     "tax_amounts",
@@ -515,8 +543,18 @@ def run_checks(
 
     # Judge the supply against the buyer printed on the invoice (an invoice billed to someone else
     # is already held as NOT_ADDRESSED_TO_US; its tax type is still checked on its own terms).
-    buyer_for_tax = bg if bg and india.is_valid_gstin(bg) else company_gstin
-    if vg and india.is_valid_gstin(vg) and taxes:
+    buyer_for_tax = company_gstin if not bg else (bg if india.is_valid_gstin(bg) else "")
+    if bg and not buyer_for_tax and taxes:
+        add(
+            Check(
+                "tax_type",
+                "Right GST type for the supply",
+                "skip",
+                f"The buyer GSTIN as read ({bg}) isn't valid, so the supply type wasn't judged.",
+                fields=["taxes", "buyer_gstin"],
+            )
+        )
+    if vg and india.is_valid_gstin(vg) and taxes and buyer_for_tax:
         intra = india.is_intra_state(vg, buyer_for_tax)
         has_igst = any("IGST" in t for t in types)
         has_split = any("CGST" in t for t in types) and any(

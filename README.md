@@ -38,7 +38,9 @@ upload → intake → read (Qwen3-VL ‖ Textract) → classify → ground → a
   It can never approve or help resolve a vendor, and the email never reaches a model. The Mailbox page shows
   each email with what became of its attachments (`eval/data/mailbox/`, `eval/mailbox_run.py`).
 - **Indian GST, checked three more ways.** The GST rate on each line must be the rate the buyer's tax
-  master gives its HSN (policy, versioned). The **amount in words** must equal the total in figures
+  master gives its HSN **on the invoice's date** (policy, versioned; rates are effective-dated because they
+  change: the 22 Sep 2025 rationalisation moved corrugated cartons, HSN 4819, from 12% to 5%, and the demo
+  invoices bill cartons at 5% and film at 18% on one invoice). The **amount in words** must equal the total in figures
   (lakh/crore/paise). A printed **e-invoice QR** (the IRP's signed JWT) is decoded from the page image and
   used as a third independent source: seller, buyer, number, date and total must match, and its signature
   must verify. Each check only adds holds; when it doesn't apply (no words, no QR, unknown HSN) it adds nothing.
@@ -105,7 +107,7 @@ python3 eval/live_run.py                  # all 22 invoices through the live sta
 python3 eval/mailbox_run.py --reset       # the simulated mailbox: 11 emails, 13 attachments vs expected
 python3 eval/multipage_run.py             # 4 multi-page cases
 python3 eval/external_indian_gst.py fetch && python3 eval/external_indian_gst.py run   # 56 external invoices
-make check                                # lint + types + 130 tests (offline, no AWS cost)
+make check                                # lint + types + 135 tests (offline, no AWS cost)
 ```
 
 `POST /api/admin/reset-demo` (the "Reset demo data" button on the PO ledger page) restores the
@@ -133,13 +135,11 @@ it runs as the `proofline-ec2` instance role.
 
 Measured cost: about $0.003 per invoice for Qwen3-VL plus $0.01 per page for Textract (list price).
 
-**Official smoke-test run** (on the server, all 18 reads fresh, before the 4 GST cases were added): 18/18
-decisions with the expected reasons, 0 errors, 240/240 fields, median read 8.6 s, max 21.8 s, ≈ $0.013 per
-invoice. Output: `eval/out/live_run_ec2_official.txt`. Speed and cost figures come only from this run.
-
-**Current 22-case run** on prod (2 Dec, `eval/out/live_run_prod_2026-12-02.txt`): 22/22 with the expected
-reasons, 288/288 fields. Those reads are cached replays of reads made on prod that day, so this run checks
-decisions, not speed or cost.
+**Official smoke-test run** (prod via CloudFront, 2 Dec, all 22 invoices with **every read fresh**: byte-
+different copies of the current files): 22/22 decisions with the expected reasons, 0 errors, 288/288 fields,
+median read 13.0 s, max 31.3 s, ≈ $0.013 per invoice. Output: `eval/out/live_run_prod_fresh_2026-12-02.txt`.
+Speed and cost figures come only from this run. (The earlier 18-invoice official run, before the GST cases and
+the carton-rate change, is kept in `eval/out/live_run_ec2_official.txt`.)
 
 ## Beyond our own invoices
 
@@ -163,16 +163,20 @@ from an unknown vendor and billed to another company, so they all hold whatever 
 injection attacks aimed at a value we score (the total or the supplier GSTIN), Reader A still read the true
 value; the other 12 attacks target values we don't score (CGST, buyer name, supply type) and weren't scored.
 
-**24 of the 56 raised maths or GST findings on invoices that are arithmetically correct**
-(TAX_AMOUNT_MISMATCH 15, TAX_RATE_MISMATCH 10, TAX_TYPE_MISMATCH 6, TOTAL_MISMATCH 3). The subtotal and total
-were read correctly on all 24, so the flags come from the tax lines. A read-only triage of 6 of them found the
-same causes each time: the reader put the full GST rate on the CGST/SGST rows (18% instead of 9%), misaligned
-per-rate tax rows, or misread one GSTIN character (0/O, 1/I), which then made the tax-type check fall back to
-our state. Two rule behaviours amplify these: the tax checks trust the reader's tax rate (which isn't located on
-the page), and an invalid buyer GSTIN falls back to our own state. The other 18 weren't triaged. On real
-invoices this would mean extra holds (never approvals); reading per-line rates is the next step. The triage
-also found a display bug: the rate-mismatch message can show 10% as "1E+1%" (not yet fixed). Triage
-output: run `eval/external_indian_gst.py rescore` and open the runs.
+**Tax findings on arithmetically correct invoices: 24 of 56 before the fixes, 11 of 56 after.** Before:
+TAX_AMOUNT_MISMATCH 15, TAX_RATE_MISMATCH 10, TAX_TYPE_MISMATCH 6, TOTAL_MISMATCH 3. The subtotal and total
+were read correctly on all of them, so the flags came from the tax lines. A read-only triage of 6 found the
+causes: the reader put the full GST rate on a CGST/SGST row (18% instead of 9%), misaligned per-rate tax rows,
+or misread a GSTIN character (0/O, 1/I), and two rule behaviours amplified these (trusting the reader's tax
+rate, and falling back to our own state when the buyer GSTIN was unreadable). Fixed with tests: a combined
+rate on a half row is read as half (a real double charge still fails on its amount and the total); rows at
+several rates take the mixed-rate path; an unreadable buyer GSTIN skips the supply-type check (the invoice
+still holds as not addressed to us); a "1E+1%" display bug. After a rerun with these rules: TAX_AMOUNT_MISMATCH
+5, TOTAL_MISMATCH 3, TAX_RATE_MISMATCH 3 (misaligned tax rows the rules can't repair), and **32 are held as
+`TAX_NOT_VERIFIABLE`**: mixed-rate invoices whose HSNs aren't in our tax master. For a real buyer that means
+extra holds until the tax master covers those HSNs, never an approval. Because this set was used to find and
+fix these problems, its after-numbers are no longer independent evidence, and it still doesn't test approval
+safety (none of its invoices could be approved).
 
 What it found, and what was fixed (each with a test): mixed GST rates on one invoice (now recomputed line by
 line, or held as `TAX_NOT_VERIFIABLE` instead of a false mismatch); the tax type judged against our state rather
@@ -204,12 +208,10 @@ See doc 02 §34. In short:
 - **The mailbox is simulated** (a CSV, not IMAP; doc 02 §B1). The From address is unauthenticated: SPF/DKIM
   aren't checked, so the sender check catches sloppy impersonation, not a spoofed exact domain. A billing
   platform or accountant sending for a vendor holds as "sender not on file": deliberately conservative.
-- **GST checks are partial.** The tax master's HSN rates are illustrative for the demo company, not a legal
-  rate schedule (a real deployment syncs them from the ERP). Demo e-invoice QRs are signed with a local TEST
+- **GST checks are partial.** The tax master covers the demo company's purchases only, not a full legal rate
+  schedule (a real deployment syncs it from the ERP's tax setup). Demo e-invoice QRs are signed with a local TEST
   key; production verifies with the IRP's public key. Reverse charge, composition dealers ("Bill of Supply")
-  and place-of-supply rules are designed, not built. Real GST rates also change over time (the 22 Sep 2025
-  rationalisation moved, for example, corrugated cartons, HSN 4819, from 12% to 5%), so a production tax master
-  must be effective-dated; the demo's is a single illustrative table.
+  and place-of-supply rules are designed, not built.
 - **Bundles aren't split.** A PDF whose pages carry two different invoice numbers (from the page text, or
   Textract's per-page invoice id) holds; detection is best-effort, and a bundle with no readable numbers would
   go through the normal checks.
