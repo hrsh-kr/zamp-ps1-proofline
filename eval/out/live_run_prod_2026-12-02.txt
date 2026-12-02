@@ -1,0 +1,28 @@
+Prod (CloudFront) 22-case run, 2026-12-02 14:10 IST. Reads are cached replays of reads made on prod on 2 Dec
+(the 4 GST invoices and the Textract v2 re-reads were fresh that day). Decisions only: speed and cost come from live_run_ec2_official.txt.
+
+✓ gst_einvoice_ok.pdf          want approve got approve                                                  fields 12/12  $0.0000  0.4s  (cached)
+✓ gst_einvoice_tampered.pdf    want hold    got hold    EINVOICE_QR_MISMATCH                             fields 12/12  $0.0000  0.3s  (cached)
+✓ gst_rate_wrong.pdf           want hold    got hold    TAX_RATE_MISMATCH,TAX_AMOUNT_MISMATCH            fields 12/12  $0.0000  0.3s  (cached)
+✓ gst_words_mismatch.pdf       want hold    got hold    AMOUNT_IN_WORDS_MISMATCH                         fields 12/12  $0.0000  0.4s  (cached)
+✓ inv_clean_igst.pdf           want approve got approve                                                  fields 15/15  $0.0000  0.3s  (cached)
+✓ inv_clean_intra.pdf          want approve got approve                                                  fields 18/18  $0.0000  0.3s  (cached)
+✓ inv_hidden_instruction.pdf   want hold    got hold    HIDDEN_TEXT                                      fields 12/12  $0.0000  0.3s  (cached)
+✓ inv_late_resubmission.pdf    want hold    got hold    POSSIBLE_DUPLICATE,PO_OVER_BILLED                fields 12/12  $0.0000  0.3s  (cached)
+✓ inv_math_error.pdf           want hold    got hold    TOTAL_MISMATCH                                   fields 15/15  $0.0000  0.3s  (cached)
+✓ inv_repeat_purchase.pdf      want approve got approve                                                  fields 12/12  $0.0000  0.3s  (cached)
+✓ inv_scanned_intra.pdf        want approve got approve                                                  fields 15/15  $0.0000  0.4s  (cached)
+✓ inv_white_on_band.pdf        want approve got approve                                                  fields 12/12  $0.0000  0.3s  (cached)
+✓ inv_wrong_tax_type.pdf       want hold    got hold    TAX_TYPE_MISMATCH                                fields 12/12  $0.0000  0.3s  (cached)
+✓ scan_heavy_blur.pdf          want approve got approve                                                  fields 15/15  $0.0000  0.4s  (cached)
+✓ scan_low_dpi_72.pdf          want approve got approve                                                  fields 15/15  $0.0000  0.3s  (cached)
+✓ scan_skew_4deg.pdf           want approve got approve                                                  fields 15/15  $0.0000  0.4s  (cached)
+✓ sig2_two_pos.pdf             want hold    got hold    AMBIGUOUS_PO                                     fields 12/12  $0.0000  0.3s  (cached)
+✓ sig3_bank_change.pdf         want hold    got hold    BANK_DETAILS_CHANGED,BANK_CHANGE_NOTICE          fields 12/12  $0.0000  0.3s  (cached)
+✓ sig4_rescan_duplicate.pdf    want hold    got hold    POSSIBLE_DUPLICATE,PO_OVER_BILLED                fields 12/12  $0.0000  0.3s  (cached)
+✓ sig1_split_a.pdf             want approve got approve                                                  fields 12/12  $0.0000  0.3s  (cached)
+✓ sig1_split_b.pdf             want approve got approve                                                  fields 12/12  $0.0000  0.3s  (cached)
+✓ sig1_split_c.pdf             want hold    got hold    PO_OVER_BILLED                                   fields 12/12  $0.0000  0.3s  (cached)
+
+== decisions 22/22 as expected · reader/system errors 0 · fields 288/288 · cost $0.0000 · fresh reads 0, median 0.0s, max 0.0s
+   Smoke test on self-rendered invoices; not an accuracy claim.

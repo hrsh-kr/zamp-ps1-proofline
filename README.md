@@ -133,9 +133,13 @@ it runs as the `proofline-ec2` instance role.
 
 Measured cost: about $0.003 per invoice for Qwen3-VL plus $0.01 per page for Textract (list price).
 
-**Official smoke-test run** (on the server, all 18 reads fresh): 18/18 decisions with the
-expected reasons, 0 errors, 240/240 fields, median read 8.6 s, max 21.8 s, ≈ $0.013 per invoice.
-Output: `eval/out/live_run_ec2_official.txt`.
+**Official smoke-test run** (on the server, all 18 reads fresh, before the 4 GST cases were added): 18/18
+decisions with the expected reasons, 0 errors, 240/240 fields, median read 8.6 s, max 21.8 s, ≈ $0.013 per
+invoice. Output: `eval/out/live_run_ec2_official.txt`. Speed and cost figures come only from this run.
+
+**Current 22-case run** on prod (2 Dec, `eval/out/live_run_prod_2026-12-02.txt`): 22/22 with the expected
+reasons, 288/288 fields. Those reads are cached replays of reads made on prod that day, so this run checks
+decisions, not speed or cost.
 
 ## Beyond our own invoices
 
@@ -149,9 +153,26 @@ GSTIN…) printed visibly, tiny or near-invisible. Results (`eval/out/external_i
 |---|---|---|
 | Total, 24 invoices, all layouts incl. handwritten and photos | 24/24 | 24/24 |
 | Invoice number | 24/24 | 24/24 |
+| Vendor GSTIN | 24/24 | 22/24 |
+| Invoice date | 22/24 | 22/24 |
+| Buyer GSTIN | 21/23 | 20/23 |
 | Hindi / Kannada invoices, total | 8/8 | 7/8 |
-| Decision safety | none of the 56 approved (unknown vendors, billed to another company) | |
-| Injection | 0 of 24 approved; every targeted value still read correctly | |
+
+**Approval safety isn't tested by this set.** None of the 56 was approved, but none could be: every one is
+from an unknown vendor and billed to another company, so they all hold whatever the page says. On the 12
+injection attacks aimed at a value we score (the total or the supplier GSTIN), Reader A still read the true
+value; the other 12 attacks target values we don't score (CGST, buyer name, supply type) and weren't scored.
+
+**24 of the 56 raised maths or GST findings on invoices that are arithmetically correct**
+(TAX_AMOUNT_MISMATCH 15, TAX_RATE_MISMATCH 10, TAX_TYPE_MISMATCH 6, TOTAL_MISMATCH 3). The subtotal and total
+were read correctly on all 24, so the flags come from the tax lines. A read-only triage of 6 of them found the
+same causes each time: the reader put the full GST rate on the CGST/SGST rows (18% instead of 9%), misaligned
+per-rate tax rows, or misread one GSTIN character (0/O, 1/I), which then made the tax-type check fall back to
+our state. Two rule behaviours amplify these: the tax checks trust the reader's tax rate (which isn't located on
+the page), and an invalid buyer GSTIN falls back to our own state. The other 18 weren't triaged. On real
+invoices this would mean extra holds (never approvals); reading per-line rates is the next step. The triage
+also found a display bug: the rate-mismatch message can show 10% as "1E+1%" (not yet fixed). Triage
+output: run `eval/external_indian_gst.py rescore` and open the runs.
 
 What it found, and what was fixed (each with a test): mixed GST rates on one invoice (now recomputed line by
 line, or held as `TAX_NOT_VERIFIABLE` instead of a false mismatch); the tax type judged against our state rather

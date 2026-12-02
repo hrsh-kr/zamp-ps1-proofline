@@ -38,7 +38,7 @@ The full talk track is in [03-demo-script.md](03-demo-script.md). This page is t
 
 | What happens | What to do |
 |---|---|
-| A fresh read takes more than 30 s | Say "it fails closed, so a slow reader means a hold", then use the cached copy from Try a sample. |
+| A fresh read takes more than 30 s (normal is 8–20 s; the reader's own limit is 150 s) | Say "it fails closed, so a slow reader means a hold", then use the cached copy from Try a sample. |
 | Reader error (READER_UNAVAILABLE) | Show that it held with a clear reason; continue with cached copies. |
 | The URL won't load | Hotspot. Still down: local stack, `make up` → http://localhost:8090, then `python3 eval/live_run.py`. |
 | Numbers look odd, or invoices hold as duplicates | Earlier runs are in the ledger: rerun the reset sequence (2 minutes). |
