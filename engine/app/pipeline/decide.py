@@ -568,12 +568,15 @@ def decide(facts: dict[str, Any]) -> dict[str, Any]:
     doc_type = doc.get("doc_type", "other")
     if doc_type not in {"invoice", "uncertain"}:
         kind = doc_type.replace("_", " ")
+        what = "this isn't an invoice" if doc_type == "other" else f"this is a {kind}"
         return {
             **base,
             "outcome": "route",
             "reasons": ["NOT_A_PAYABLE_INVOICE"],
-            "headline": f"Routed: this is a {kind}",
-            "explanation": f"Kept out of payment because it was classified as a {kind}, not an invoice.",
+            "headline": f"Routed: {what}",
+            "explanation": f"Kept out of payment because {what}."
+            if doc_type == "other"
+            else f"Kept out of payment because it was classified as a {kind}, not an invoice.",
             "question": "Confirm the document type, or link it to the invoice it refers to.",
             "owner": "AP clerk",
             "findings": [],

@@ -463,3 +463,62 @@ def test_a_rejected_over_limit_invoice_cannot_be_second_approved_later(app_env, 
             rerun = s.get(Run, rerun_id)
             assert rerun.outcome == "reject" and "PREVIOUSLY_REJECTED" in rerun.reasons
         assert _resolve(client, rerun_id, "second_approval").status_code == 409
+
+
+# --- round-2 robustness ------------------------------------------------------------------------
+
+
+@needs_truth
+def test_same_file_read_by_two_runs_at_once_still_decides(app_env, monkeypatch):
+    """The other run stores the read first (simulated inside our read); ours mustn't fail."""
+    from app.models import ReaderResult
+
+    real = qwen.read_invoice
+
+    def racing(sha: str, pages: int, version: str | None = None) -> qwen.ReadResult:
+        r = real(sha, pages, version)
+        from app.config import get_settings
+
+        with db.session_scope() as s:  # a concurrent run of the same bytes finishes first
+            s.add(
+                ReaderResult(
+                    sha256=sha,
+                    reader="qwen",
+                    prompt_version=qwen.prompt_version(),
+                    model=get_settings().reader_a_model,
+                    result=r.extraction.model_dump(),
+                    usage={"model": "stub"},
+                )
+            )
+        return r
+
+    monkeypatch.setattr(qwen, "read_invoice", racing)
+    run = run_file("inv_clean_intra.pdf")
+    assert run.outcome == "approve", run.reasons
+
+
+@needs_truth
+def test_an_internal_error_never_shows_its_raw_text(app_env, monkeypatch):
+    def boom(sha: str, pages: int, version: str | None = None) -> qwen.ReadResult:
+        raise RuntimeError("INSERT INTO secret_table VALUES (...)")
+
+    monkeypatch.setattr(qwen, "read_invoice", boom)
+    run = run_file("inv_clean_intra.pdf")
+    assert run.reasons == ["SYSTEM_FAILSAFE"]
+    assert "secret_table" not in run.facts["decision"]["explanation"]
+    assert "internal error (RuntimeError" in run.facts["decision"]["explanation"]
+
+
+def test_a_document_that_is_not_an_invoice_reads_naturally():
+    d = decide.decide(checked(facts(doc_type="other")))
+    assert d["outcome"] == "route" and d["headline"] == "Routed: this isn't an invoice"
+
+
+def test_an_empty_upload_says_it_is_empty(app_env):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    with TestClient(create_app()) as client:
+        res = client.post("/api/runs", files={"file": ("empty.pdf", b"", "application/pdf")})
+    assert res.status_code == 422 and "empty" in res.json()["detail"]

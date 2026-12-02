@@ -57,8 +57,14 @@ export const FIELD_LABELS: Record<string, string> = {
 };
 
 /** Bank account numbers are masked by default (doc 02 §19). */
-export function mask(name: string, value: string | null): string | null {
-  if (!value || name !== "bank_account") return value;
+const MONEY_FIELDS = new Set(["subtotal", "total"]);
+
+/** How a header field is shown: bank accounts masked, money formatted, everything else as read. */
+export function mask(name: string, value: string | null, currency = "INR"): string | null {
+  if (!value) return value;
+  const code = currency.trim().toUpperCase();
+  if (MONEY_FIELDS.has(name) && /^-?\d+(\.\d+)?$/.test(value)) return money(value, /^[A-Z]{3}$/.test(code) ? code : "INR");
+  if (name !== "bank_account") return value;
   return value.length > 4 ? `•••• ${value.slice(-4)}` : value;
 }
 

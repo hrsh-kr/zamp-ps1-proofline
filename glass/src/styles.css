@@ -29,7 +29,7 @@
   --color-ink: #171717; /* headings, numerals, primary button */
   --color-text: #2d2d2d; /* body */
   --color-muted: #6b6b6b; /* secondary; 5.3:1 on white */
-  --color-faint: #a3a3a3; /* decorative only, never body text */
+  --color-faint: #8a8a8a; /* icons and empty placeholders only (≥ 3:1 on white), never body text */
 
   --color-blue: #2f6bff; /* action, focus, live progress */
   --color-blue-ink: #1f55d6; /* blue text on white, 5.9:1 */

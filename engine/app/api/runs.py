@@ -126,6 +126,8 @@ async def create_run(file: UploadFile, background: BackgroundTasks) -> RunCreate
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "File is larger than 10 MB. Upload a smaller PDF.")
     name = file.filename or "invoice.pdf"
+    if not data:
+        raise HTTPException(422, "That file is empty. Upload the invoice again.")
     if data.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")):
         data, name = (
             _image_to_pdf(data),

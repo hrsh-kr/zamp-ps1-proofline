@@ -96,15 +96,16 @@ export function PolicyPage() {
       title="Policy"
       subtitle="The rules every decision follows. Each decision records the version it was made under."
     >
+      {policy.state === "ready" && <PolicySummary p={policy.data.policy} />}
       {policy.state === "ready" ? (
         <div className="overflow-hidden rounded-[var(--radius-card)] border border-line">
           <div className="flex items-center justify-between border-b border-line bg-subtle px-4 py-2.5">
-            <span className="eyebrow">Active policy</span>
+            <span className="eyebrow">The policy file (versioned)</span>
             <Pill mono tone="blue">
               v{policy.data.version}
             </Pill>
           </div>
-          <pre className="overflow-x-auto px-4 py-4 font-mono text-[13px] leading-relaxed text-ink">
+          <pre className="max-h-[420px] overflow-auto px-4 py-4 font-mono text-[13px] leading-relaxed text-ink">
             {policy.data.yaml}
           </pre>
         </div>
@@ -112,6 +113,35 @@ export function PolicyPage() {
         <EmptyState icon={ScrollText} title="Loading policy…" body="Reading the active policy version." />
       )}
     </Page>
+  );
+}
+
+/** The policy in plain words, from the parsed values (the file below is the source of truth). */
+function PolicySummary({ p }: { p: PolicyOut["policy"] }) {
+  const n = (x: string) => Number(x).toLocaleString("en-IN");
+  const rates = Object.entries(p.tax_master.hsn_gst_rate).map(([hsn, r]) =>
+    Array.isArray(r) ? `${hsn}: ${r.map((x) => `${Number(x.rate)}% from ${x.from_}`).join(", then ")}` : `${hsn}: ${Number(r)}%`,
+  );
+  const rules: [string, string][] = [
+    ["Price", `A line's price may differ from the PO price by up to ${Number(p.tolerances.price_pct)}% or ₹${n(p.tolerances.price_abs_inr)}, whichever is lower, in either direction.`],
+    ["Quantity", p.matching.three_way ? "Billed quantity can't exceed what was ordered or what was received (3-way match)." : "Billed quantity can't exceed what was ordered."],
+    ["No PO printed", p.matching.allow_inferred_po ? "Approved only when exactly one open PO fits every line; two or more fits ask which." : "Always held for a person to confirm the PO."],
+    ["Duplicates", `Compared with this vendor's invoices from the last ${p.duplicates.window_days} days; a close match holds.`],
+    ["Bank details", `A bank account not verified in the vendor master: ${p.risk.bank_details_changed}. Changes are confirmed by phone, never from an invoice.`],
+    ["Approval limit", `Above ₹${n(p.approvals.second_approver_over_inr)} a second approver signs off.`],
+    ["GST rate by HSN", rates.join(" · ")],
+  ];
+  return (
+    <div className="mb-6 overflow-hidden rounded-[var(--radius-card)] border border-line">
+      <dl className="divide-y divide-line">
+        {rules.map(([k, v]) => (
+          <div key={k} className="grid gap-1 px-4 py-3 sm:grid-cols-[160px_1fr] sm:gap-4">
+            <dt className="text-[13px] font-medium text-ink">{k}</dt>
+            <dd className="text-[14px] text-text">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 

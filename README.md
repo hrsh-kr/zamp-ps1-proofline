@@ -93,13 +93,20 @@ Defaults are in the versioned policy (`engine/app/policy/default.yaml`, shown on
   ordered (minus already billed) or received (**three-way match on**).
 - **Second approver above ₹5,00,000.**
 - **Duplicate window 90 days.** A possible duplicate scores ≥ 0.7 on total, lines, number similarity
-  and date. A different explicit PO is the only exemption.
+  and date. A different explicit PO exempts an invoice, unless the same lines and total come within 7 days.
 - **Inferred POs allowed** when no PO is printed and exactly one open PO fits; with two or more, it
   asks which.
 - Bank details must match a verified account in the vendor master. Any "new bank details" notice
   holds for a call-back.
 - Systems of record (vendor master, POs, receipts, payment history) are seeded tables standing in
   for an ERP. Nothing is ever paid; approval posts to the internal ledger only.
+- **Out of scope, and what an Indian AP team would add next:** approval here means "fit to pay"; the payment
+  run is the ERP's job. Three Indian controls belong at that step and aren't built: **TDS** deducted before
+  payment (section 393 of the Income-tax Act, 2025, in force from 1 April 2026; formerly 194C/194J/194Q), **input
+  tax credit** only once the invoice appears in the buyer's **GSTR-2B** (many teams hold payment until it does),
+  and paying **micro and small suppliers** within the MSMED Act limit (15 days, or up to 45 by written
+  agreement), since a late payment also costs the buyer its tax deduction. That last one makes due-date
+  ordering of the queue matter.
 
 ## Run locally
 
@@ -113,7 +120,7 @@ python3 eval/live_run.py                  # all 22 invoices through the live sta
 python3 eval/mailbox_run.py --reset       # the simulated mailbox: 11 emails, 13 attachments vs expected
 python3 eval/multipage_run.py             # 4 multi-page cases
 python3 eval/external_indian_gst.py fetch && python3 eval/external_indian_gst.py run   # 56 external invoices
-make check                                # lint + types + 172 tests (offline, no AWS cost)
+make check                                # lint + types + 176 tests (offline, no AWS cost)
 ```
 
 `POST /api/admin/reset-demo` (the "Reset demo data" button on the PO ledger page) restores the

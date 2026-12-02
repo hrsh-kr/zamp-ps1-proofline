@@ -39,7 +39,9 @@ export function InvoicesPage() {
     void upload(e.dataTransfer.files[0]);
   };
 
-  const list = runs.state === "ready" ? runs.data : [];
+  const all = runs.state === "ready" ? runs.data : [];
+  const [filter, setFilter] = useState<Filter>("all");
+  const list = all.filter(FILTERS[filter].keep);
 
   return (
     <div
@@ -88,7 +90,7 @@ export function InvoicesPage() {
 
         {runs.state === "error" && (
           <div role="alert" className="mb-6 rounded-xl border border-held-edge bg-held px-4 py-3 text-sm text-held-ink">
-            Couldn't load invoices ({runs.error}). Is the engine running?
+            Couldn't load invoices ({runs.error}). Retrying every few seconds.
           </div>
         )}
 
@@ -99,7 +101,23 @@ export function InvoicesPage() {
             body="Upload a PDF, or drop it anywhere on this page, and watch each check run live, ending in a decision you can trace back to the page."
           />
         ) : (
-          <RunsTable runs={list} loading={runs.state === "loading"} />
+          <>
+            <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by decision">
+              {(Object.keys(FILTERS) as Filter[]).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === k}
+                  onClick={() => setFilter(k)}
+                  className={`min-h-9 rounded-full border px-3 text-[13px] ${filter === k ? "border-ink bg-ink text-white" : "border-line text-muted hover:text-ink"}`}
+                >
+                  {FILTERS[k].label} <span className="num opacity-70">{all.filter(FILTERS[k].keep).length}</span>
+                </button>
+              ))}
+            </div>
+            <RunsTable runs={list} loading={runs.state === "loading"} />
+          </>
         )}
 
         <div className="mt-10">
@@ -116,6 +134,18 @@ export function InvoicesPage() {
   );
 }
 
+type Filter = "all" | "review" | "approve" | "reject";
+
+const FILTERS: Record<Filter, { label: string; keep: (r: RunSummary) => boolean }> = {
+  all: { label: "All", keep: () => true },
+  review: { label: "Needs review", keep: (r) => r.outcome === "hold" && !r.resolution },
+  approve: { label: "Approved", keep: (r) => r.outcome === "approve" },
+  reject: { label: "Rejected or routed", keep: (r) => r.outcome === "reject" || r.outcome === "route" || r.resolution?.action === "reject" },
+};
+
+// Columns a phone hides: the decision matters more than cost and timing.
+const WIDE = "hidden md:table-cell";
+
 function RunsTable({ runs, loading }: { runs: RunSummary[]; loading: boolean }) {
   return (
     <div className="overflow-hidden rounded-[var(--radius-card)] border border-line">
@@ -123,7 +153,7 @@ function RunsTable({ runs, loading }: { runs: RunSummary[]; loading: boolean }) 
         <thead className="bg-subtle">
           <tr className="border-b border-line">
             {["Invoice", "Vendor", "Total", "Decision", "Cost", "Time", "Received"].map((h, i) => (
-              <th key={h} className={`eyebrow px-4 py-2.5 font-normal ${i === 2 || i >= 4 ? "text-right" : ""}`}>
+              <th key={h} className={`eyebrow px-2.5 py-2.5 md:px-4 font-normal ${i === 2 || i >= 4 ? "text-right" : ""} ${i === 1 || i >= 4 ? WIDE : ""}`}>
                 {h}
               </th>
             ))}
@@ -139,15 +169,16 @@ function RunsTable({ runs, loading }: { runs: RunSummary[]; loading: boolean }) 
           )}
           {runs.map((r) => (
             <tr key={r.id} className="border-b border-line last:border-0 hover:bg-subtle">
-              <td className="px-4 py-3">
+              <td className="px-2.5 py-3 md:px-4">
                 <Link to={`/runs/${r.id}`} className="font-medium text-ink hover:underline">
                   {r.invoice_number ?? r.filename}
                 </Link>
-                {r.invoice_number && <div className="font-mono text-[11px] text-muted">{r.filename}</div>}
+                {r.invoice_number && <div className="max-w-[110px] truncate font-mono text-[11px] text-muted md:max-w-none">{r.filename}</div>}
+                <div className="max-w-[110px] truncate text-[12px] text-muted md:hidden">{r.vendor_name ?? ""}</div>
               </td>
-              <td className="max-w-[220px] truncate px-4 py-3 text-text">{r.vendor_name ?? "—"}</td>
-              <td className="num px-4 py-3 text-right text-ink">{money(r.total, r.currency ?? "INR")}</td>
-              <td className="px-4 py-3">
+              <td className={`max-w-[220px] truncate px-2.5 py-3 md:px-4 text-text ${WIDE}`}>{r.vendor_name ?? "—"}</td>
+              <td className="num px-2.5 py-3 md:px-4 text-right text-ink">{money(r.total, r.currency ?? "INR")}</td>
+              <td className="px-2.5 py-3 md:px-4">
                 {r.status === "running" ? (
                   <Pill tone="blue">
                     <Loader2 className="size-3 animate-spin" aria-hidden /> Running
@@ -156,7 +187,7 @@ function RunsTable({ runs, loading }: { runs: RunSummary[]; loading: boolean }) 
                   <>
                     <Pill tone={OUTCOME[r.outcome].tone}>{OUTCOME[r.outcome].label}</Pill>
                     {r.outcome !== "approve" && r.headline && (
-                      <div className="mt-1 max-w-[240px] text-[12px] leading-snug text-muted">
+                      <div className="mt-1 hidden max-w-[240px] text-[12px] leading-snug text-muted md:block">
                         {reasonText(r.headline)}
                       </div>
                     )}
@@ -170,11 +201,11 @@ function RunsTable({ runs, loading }: { runs: RunSummary[]; loading: boolean }) 
                   "—"
                 )}
               </td>
-              <td className="num px-4 py-3 text-right text-muted">{usd(r.cost_usd)}</td>
-              <td className="num whitespace-nowrap px-4 py-3 text-right text-muted">
+              <td className={`num px-2.5 py-3 md:px-4 text-right text-muted ${WIDE}`}>{r.replay ? <span title="Cached read: no new AI cost; the original cost is on the run page">cached</span> : usd(r.cost_usd)}</td>
+              <td className={`num whitespace-nowrap px-2.5 py-3 md:px-4 text-right text-muted ${WIDE}`}>
                 {r.replay ? <span title="Cached read of this exact file; the original read time is on the run page">Replay</span> : seconds(r.latency_ms)}
               </td>
-              <td className="px-4 py-3 text-right text-muted">{relativeTime(r.created_at)}</td>
+              <td className={`px-2.5 py-3 md:px-4 text-right text-muted ${WIDE}`}>{relativeTime(r.created_at)}</td>
             </tr>
           ))}
         </tbody>

@@ -64,6 +64,21 @@ export function Shell({ children }: { children: ReactNode }) {
           <span className="eyebrow hidden md:block">Northline Components Pvt Ltd · demo company</span>
           <StatusPill health={health} />
         </header>
+        {/* Phones: the sidebar is hidden, so the same links scroll across under the header. */}
+        <nav className="flex gap-1 overflow-x-auto border-b border-line bg-page px-3 py-2 md:hidden" aria-label="Main">
+          {nav.map(({ to, label }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === "/"}
+              className={({ isActive }) =>
+                `shrink-0 rounded-full px-3 py-1.5 text-[13px] ${isActive ? "bg-sunken font-medium text-ink" : "text-muted"}`
+              }
+            >
+              {label}
+            </NavLink>
+          ))}
+        </nav>
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       </div>
     </div>

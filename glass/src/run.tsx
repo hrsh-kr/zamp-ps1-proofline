@@ -287,7 +287,7 @@ function Verdict({ run, currency }: { run: RunDetail; currency: string }) {
     <div className={`rounded-[var(--radius-card)] border px-6 py-6 ${VERDICT_TONE[d.outcome]}`}>
       <div className="flex flex-wrap items-start justify-between gap-6">
         <div className="max-w-2xl">
-          <div className="eyebrow mb-2 !text-current opacity-80">{o.label}</div>
+          {d.headline !== o.label && <div className="eyebrow mb-2 !text-current opacity-80">{o.label}</div>}
           <div className="text-[26px] leading-tight font-medium tracking-[-0.01em]">{d.headline}</div>
           <p className="mt-2 text-[15px] leading-relaxed opacity-90">{d.explanation}</p>
         </div>
@@ -506,6 +506,7 @@ function Provenance({ g }: { g: Grounded }) {
 
 function Fields({ fields, onFocus }: { fields: Record<string, Grounded>; onFocus: (e: Evidence | null) => void }) {
   const order = Object.keys(FIELD_LABELS).filter((k) => fields[k]);
+  const currency = fields.currency?.value ?? "INR";
   return (
     <div>
       <h3 className="eyebrow mb-2">Header</h3>
@@ -521,9 +522,9 @@ function Fields({ fields, onFocus }: { fields: Record<string, Grounded>; onFocus
             >
               <span className="text-[13px] text-muted">{FIELD_LABELS[k]}</span>
               <span className={`min-w-0 text-[14px] ${g.value ? "text-ink" : "text-faint"} ${["subtotal", "total"].includes(k) ? "num" : ""}`}>
-                <span className="block truncate">{mask(k, g.value) ?? "—"}</span>
+                <span className="block truncate">{mask(k, g.value, currency) ?? "—"}</span>
                 {g.agree === false && (
-                  <span className="block truncate text-[12px] text-held-ink">Reader B: {mask(k, g.b_value ?? null)}</span>
+                  <span className="block truncate text-[12px] text-held-ink">Reader B: {mask(k, g.b_value ?? null, currency)}</span>
                 )}
               </span>
               <Provenance g={g} />

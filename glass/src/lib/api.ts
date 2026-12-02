@@ -245,6 +245,14 @@ export async function resetDemo(): Promise<void> {
 export interface PolicyOut {
   version: number;
   yaml: string;
+  policy: {
+    tolerances: { price_pct: string; price_abs_inr: string; header_pct: string };
+    matching: { three_way: boolean; allow_inferred_po: boolean };
+    duplicates: { window_days: number; possible_threshold: number; max_gap_days: number };
+    risk: { bank_details_changed: string };
+    approvals: { second_approver_over_inr: string };
+    tax_master: { hsn_gst_rate: Record<string, string | { from_: string; rate: string }[]> };
+  };
 }
 
 export interface PurchaseOrderOut {

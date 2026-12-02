@@ -14,6 +14,7 @@ from typing import Any
 from botocore.exceptions import BotoCoreError, ClientError, ReadTimeoutError
 from PIL import Image
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import events
@@ -124,6 +125,13 @@ def _safe_page_count(path: Any) -> int:
 
 def create_run(data: bytes, filename: str) -> str:
     digest, path = save_document(data)
+    try:
+        return _create_run(digest, path, filename)
+    except IntegrityError:  # the same file was uploaded twice at once; the document exists now
+        return _create_run(digest, path, filename)
+
+
+def _create_run(digest: str, path: Any, filename: str) -> str:
     with session_scope() as s:
         doc = s.scalar(select(Document).where(Document.sha256 == digest))
         if doc is None:
@@ -175,6 +183,17 @@ def _cached(db: Session, sha: str, reader: str, version: str, model: str) -> Rea
     )
 
 
+def _store_read(row: ReaderResult) -> None:
+    """Cache a read. Two runs of the same file at the same moment both read it; whichever stores
+    second finds the row there already, and that's fine: same bytes, same reader, same version."""
+    try:
+        with session_scope() as db:
+            if _cached(db, row.sha256, row.reader, row.prompt_version, row.model) is None:
+                db.add(row)
+    except IntegrityError:
+        log.info("read already cached by a concurrent run", extra={"sha256": row.sha256})
+
+
 def st_read(ctx: Ctx) -> dict[str, Any]:
     """Both readers run at the same time. Database work (cache, budget, spend) happens before and
     after the parallel part, on this thread; only the network calls run in parallel."""
@@ -213,6 +232,7 @@ def st_read(ctx: Ctx) -> dict[str, Any]:
         a_err: BaseException | None = fa.exception() if fa else None
         b_err: BaseException | None = fb.exception() if fb else None
 
+    to_store: list[ReaderResult] = []
     with session_scope() as db:
         guard = SpendGuard(db, s.daily_spend_cap_usd)
         if fb is not None and b_err is None:
@@ -226,7 +246,7 @@ def st_read(ctx: Ctx) -> dict[str, Any]:
                 "latency_ms": res.latency_ms,
             }
             guard.record("textract", res.usd, ctx.run_id)
-            db.add(
+            to_store.append(
                 ReaderResult(
                     sha256=ctx.sha256,
                     reader=b_key[0],
@@ -252,7 +272,7 @@ def st_read(ctx: Ctx) -> dict[str, Any]:
                 "latency_ms": r.latency_ms,
             }
             guard.record("bedrock:qwen3-vl", r.usd, ctx.run_id)
-            db.add(
+            to_store.append(
                 ReaderResult(
                     sha256=ctx.sha256,
                     reader=a_key[0],
@@ -275,6 +295,8 @@ def st_read(ctx: Ctx) -> dict[str, Any]:
                 ctx.run_id,
             )
 
+    for row in to_store:
+        _store_read(row)
     if a_err is not None:
         raise a_err
     if b_err is not None:
@@ -600,7 +622,11 @@ def execute(run_id: str) -> None:
             else:
                 log.exception("stage failed", extra={"run_id": run_id, "stage": name})
             reason = _failure_reason(exc)
-            msg = str(exc)[:300]
+            msg = (
+                f"an internal error ({type(exc).__name__}; details are in the server log)"
+                if reason == "SYSTEM_FAILSAFE"
+                else str(exc)[:300]
+            )
             if reason == "UNREADABLE_FILE":
                 question = (
                     "Ask the vendor to resend the invoice without a password."

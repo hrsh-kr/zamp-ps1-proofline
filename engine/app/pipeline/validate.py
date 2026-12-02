@@ -137,7 +137,7 @@ def gst_checks(
                     "gst_rate",
                     "GST rate fits each HSN",
                     "pass",
-                    f"{len(known)} line(s) at {', '.join(_pct(r) for r in sorted(expected))}, as the tax master expects.",
+                    f"{len(known)} line{'s' if len(known) != 1 else ''} at {', '.join(_pct(r) for r in sorted(expected))}, as the tax master expects.",
                     fields=["taxes", "lines"],
                 )
             )
@@ -467,7 +467,7 @@ def run_checks(
                 "fail" if bad_lines else "pass",
                 "; ".join(bad_lines)
                 if bad_lines
-                else f"{len(lines)} lines: quantity × rate = amount on each.",
+                else f"{len(lines)} line{'s' if len(lines) != 1 else ''}: quantity × rate = amount on each.",
                 "LINE_ARITHMETIC" if bad_lines else None,
                 ["lines"],
             )

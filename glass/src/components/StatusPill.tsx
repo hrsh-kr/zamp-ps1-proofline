@@ -6,7 +6,7 @@ export function StatusPill({ health }: { health: Loadable<Health> }) {
     health.state === "loading"
       ? ["Connecting to the engine…", "neutral"]
       : health.state === "error"
-        ? ["Engine unreachable. Is `make up` running?", "rejected"]
+        ? ["Can't reach the engine. Retrying…", "rejected"]
         : health.data.status === "ok"
           ? ["All systems normal", "approved"]
           : ["Database down. Decisions paused", "held"];
