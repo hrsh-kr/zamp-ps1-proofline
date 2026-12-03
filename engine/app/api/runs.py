@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Literal
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
@@ -268,7 +268,7 @@ def resolve(run_id: str, body: Resolve, background: BackgroundTasks) -> RunCreat
 
 
 @router.get("/runs", response_model=list[RunSummary])
-def list_runs(limit: int = 50) -> list[dict[str, Any]]:
+def list_runs(limit: int = Query(50, ge=1, le=200)) -> list[dict[str, Any]]:
     with session_scope() as s:
         rows = s.execute(
             select(Run, Document)

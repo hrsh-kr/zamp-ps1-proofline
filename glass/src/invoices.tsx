@@ -4,8 +4,10 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { EmptyState, Page, PrimaryButton, Section } from "./components/Page";
 import { Pill } from "./components/Pill";
+import { FilterChips, NoMatches, SearchBox, SortTh } from "./components/Table";
 import { uploadInvoice, usePolling, type RunSummary } from "./lib/api";
 import { OUTCOME, money, reasonText, relativeTime, seconds, usd } from "./lib/format";
+import { OUTCOME_RANK, RUN_FILTERS, amount, countBy, matchesQuery, sortRows, type RunFilter, type Sort } from "./lib/table";
 import { SampleMenu } from "./samples";
 
 function useUpload() {
@@ -28,7 +30,7 @@ function useUpload() {
 }
 
 export function InvoicesPage() {
-  const runs = usePolling<RunSummary[]>("/runs", 4000);
+  const runs = usePolling<RunSummary[]>("/runs?limit=200", 4000);
   const { busy, error, upload } = useUpload();
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -40,8 +42,27 @@ export function InvoicesPage() {
   };
 
   const all = runs.state === "ready" ? runs.data : [];
-  const [filter, setFilter] = useState<Filter>("all");
-  const list = all.filter(FILTERS[filter].keep);
+  const [filter, setFilter] = useState<RunFilter>("all");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<Sort>(null);
+  const searched = all.filter((r) =>
+    matchesQuery(query, r.invoice_number, r.vendor_name, r.filename, r.headline, r.total, ...(r.reasons ?? [])),
+  );
+  const counts = countBy(searched, Object.fromEntries(RUN_FILTERS.map((f) => [f.key, f.keep])));
+  const keep = RUN_FILTERS.find((f) => f.key === filter)?.keep ?? (() => true);
+  const list = sortRows(searched.filter(keep), sort, {
+    invoice: (r) => r.invoice_number ?? r.filename,
+    vendor: (r) => r.vendor_name,
+    total: (r) => amount(r.total),
+    decision: (r) => (r.outcome ? OUTCOME_RANK[r.outcome] : null),
+    cost: (r) => (r.replay ? null : amount(r.cost_usd)),
+    time: (r) => (r.replay ? null : r.latency_ms),
+    received: (r) => r.created_at,
+  });
+  const reset = () => {
+    setQuery("");
+    setFilter("all");
+  };
 
   return (
     <div
@@ -88,13 +109,13 @@ export function InvoicesPage() {
           </div>
         )}
 
-        {runs.state === "error" && (
+        {(runs.state === "error" || (runs.state === "ready" && runs.stale)) && (
           <div role="alert" className="mb-6 rounded-xl border border-held-edge bg-held px-4 py-3 text-sm text-held-ink">
-            Couldn't load invoices ({runs.error}). Retrying every few seconds.
+            Couldn't {runs.state === "ready" ? "refresh" : "load"} invoices ({runs.state === "error" ? runs.error : runs.stale}). Retrying every few seconds.
           </div>
         )}
 
-        {runs.state === "ready" && list.length === 0 ? (
+        {runs.state === "ready" && all.length === 0 ? (
           <EmptyState
             icon={FileUp}
             title="No invoices yet"
@@ -102,21 +123,11 @@ export function InvoicesPage() {
           />
         ) : (
           <>
-            <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by decision">
-              {(Object.keys(FILTERS) as Filter[]).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  role="tab"
-                  aria-selected={filter === k}
-                  onClick={() => setFilter(k)}
-                  className={`min-h-9 rounded-full border px-3 text-[13px] ${filter === k ? "border-ink bg-ink text-white" : "border-line text-muted hover:text-ink"}`}
-                >
-                  {FILTERS[k].label} <span className="num opacity-70">{all.filter(FILTERS[k].keep).length}</span>
-                </button>
-              ))}
+            <div className="mb-3 flex flex-wrap items-center gap-3">
+              <SearchBox value={query} onChange={setQuery} placeholder="Search invoice no., vendor, file or reason" />
+              <FilterChips label="Filter by decision" options={RUN_FILTERS} value={filter} onChange={setFilter} counts={counts} />
             </div>
-            <RunsTable runs={list} loading={runs.state === "loading"} />
+            <RunsTable runs={list} loading={runs.state === "loading"} sort={sort} onSort={setSort} onReset={reset} />
           </>
         )}
 
@@ -134,28 +145,49 @@ export function InvoicesPage() {
   );
 }
 
-type Filter = "all" | "review" | "approve" | "reject";
-
-const FILTERS: Record<Filter, { label: string; keep: (r: RunSummary) => boolean }> = {
-  all: { label: "All", keep: () => true },
-  review: { label: "Needs review", keep: (r) => r.outcome === "hold" && !r.resolution },
-  approve: { label: "Approved", keep: (r) => r.outcome === "approve" },
-  reject: { label: "Rejected or routed", keep: (r) => r.outcome === "reject" || r.outcome === "route" || r.resolution?.action === "reject" },
-};
-
 // Columns a phone hides: the decision matters more than cost and timing.
 const WIDE = "hidden md:table-cell";
 
-function RunsTable({ runs, loading }: { runs: RunSummary[]; loading: boolean }) {
+function RunsTable({
+  runs,
+  loading,
+  sort,
+  onSort,
+  onReset,
+}: {
+  runs: RunSummary[];
+  loading: boolean;
+  sort: Sort;
+  onSort: (s: Sort) => void;
+  onReset: () => void;
+}) {
+  const pad = "px-2.5 md:px-4";
   return (
     <div className="overflow-hidden rounded-[var(--radius-card)] border border-line">
       <table className="w-full text-left text-[14px]">
         <thead className="bg-subtle">
           <tr className="border-b border-line">
-            {["Invoice", "Vendor", "Total", "Decision", "Cost", "Time", "Received"].map((h, i) => (
-              <th key={h} className={`eyebrow px-2.5 py-2.5 md:px-4 font-normal ${i === 2 || i >= 4 ? "text-right" : ""} ${i === 1 || i >= 4 ? WIDE : ""}`}>
-                {h}
-              </th>
+            {(
+              [
+                ["Invoice", "invoice"],
+                ["Vendor", "vendor"],
+                ["Total", "total"],
+                ["Decision", "decision"],
+                ["Cost", "cost"],
+                ["Time", "time"],
+                ["Received", "received"],
+              ] as const
+            ).map(([h, k], i) => (
+              <SortTh
+                key={k}
+                label={h}
+                k={k}
+                sort={sort}
+                onSort={onSort}
+                pad={pad}
+                align={i === 2 || i >= 4 ? "right" : "left"}
+                className={i === 1 || i >= 4 ? WIDE : ""}
+              />
             ))}
           </tr>
         </thead>
@@ -164,6 +196,13 @@ function RunsTable({ runs, loading }: { runs: RunSummary[]; loading: boolean }) 
             <tr>
               <td colSpan={7} className="px-4 py-6 text-center text-muted">
                 Loading invoices…
+              </td>
+            </tr>
+          )}
+          {!loading && runs.length === 0 && (
+            <tr>
+              <td colSpan={7}>
+                <NoMatches onReset={onReset} what="invoices" />
               </td>
             </tr>
           )}

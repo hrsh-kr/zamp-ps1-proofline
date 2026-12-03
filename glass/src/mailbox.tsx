@@ -4,8 +4,10 @@ import { Link } from "react-router-dom";
 
 import { EmptyState, Page } from "./components/Page";
 import { Pill } from "./components/Pill";
+import { FilterChips, NoMatches, SearchBox, SortSelect } from "./components/Table";
 import { importMailbox, usePolling, type Facts, type InboxEmail, type SenderCheck } from "./lib/api";
 import { OUTCOME, money } from "./lib/format";
+import { countBy, matchesQuery, sortRows } from "./lib/table";
 import { sampleFile, useSamples } from "./samples";
 
 const SENDER: Record<string, { label: string; tone: "approved" | "held" | "neutral" | "blue" }> = {
@@ -28,6 +30,8 @@ export function SenderPill({ sender }: { sender?: SenderCheck | null }) {
 }
 
 /** The CSV mailbox: emails as the mail client captured them, and what became of each attachment. */
+type MailFilter = "all" | "hold" | "approve" | "reject" | "risky";
+
 export function MailboxPage() {
   const box = usePolling<InboxEmail[]>("/inbox", 2_500);
   const samples = useSamples();
@@ -35,6 +39,9 @@ export function MailboxPage() {
   const [reimport, setReimport] = useState(false);
   const [note, setNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState("");
+  const [mailFilter, setMailFilter] = useState<MailFilter>("all");
+  const [mailOrder, setMailOrder] = useState<"newest" | "oldest">("oldest");
 
   async function importDemo() {
     if (!samples) return;
@@ -70,6 +77,30 @@ export function MailboxPage() {
   const emails = box.state === "ready" ? box.data : [];
   const atts = emails.flatMap((e) => e.attachments);
   const count = (o: string) => atts.filter((a) => a.outcome === o).length;
+  const searched = emails.filter((e) =>
+    matchesQuery(
+      query,
+      e.from_name,
+      e.from_email,
+      e.subject,
+      e.message_id,
+      ...e.attachments.flatMap((a) => [a.filename, a.invoice_number, a.vendor_name, a.headline]),
+    ),
+  );
+  const has = (o: string) => (e: InboxEmail) => e.attachments.some((a) => a.outcome === o);
+  const mailFilters: Record<MailFilter, (e: InboxEmail) => boolean> = {
+    all: () => true,
+    hold: has("hold"),
+    approve: has("approve"),
+    reject: (e) => has("reject")(e) || has("route")(e),
+    risky: (e) => e.attachments.some((a) => a.sender && a.sender.status !== "known_sender" && a.sender.status !== "internal_forward"),
+  };
+  const counts = countBy(searched, mailFilters);
+  const shown = sortRows(searched.filter(mailFilters[mailFilter]), { key: "received", dir: mailOrder === "newest" ? "desc" : "asc" }, { received: (e) => e.received_at });
+  const reset = () => {
+    setQuery("");
+    setMailFilter("all");
+  };
 
   return (
     <Page
@@ -112,8 +143,10 @@ export function MailboxPage() {
         names, or use the demo mailbox above. It reuses the demo invoices, so any already approved here hold as duplicates the second time. SPF/DKIM aren't checked: there is no real mail provider.
       </p>
 
-      {box.state !== "ready" ? (
+      {box.state === "loading" ? (
         <EmptyState icon={Mail} title="Loading the mailbox…" body="Reading imported emails." />
+      ) : box.state === "error" ? (
+        <EmptyState icon={Mail} title="Couldn't load the mailbox" body={`${box.error}. Retrying every few seconds.`} />
       ) : emails.length === 0 ? (
         <EmptyState icon={Mail} title="No emails imported yet" body="Import the demo mailbox to see each email and what became of its invoices." />
       ) : (
@@ -125,8 +158,40 @@ export function MailboxPage() {
             <Pill mono tone="rejected">rejected · {count("reject")}</Pill>
             <Pill mono>routed · {count("route")}</Pill>
           </div>
+          {box.stale && <p role="alert" className="mb-3 text-[13px] text-held-ink">Couldn't refresh ({box.stale}); showing the last copy.</p>}
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <SearchBox value={query} onChange={setQuery} placeholder="Search sender, subject, file or invoice no." />
+            <SortSelect
+              options={[
+                { key: "oldest", label: "Received, oldest first" },
+                { key: "newest", label: "Received, newest first" },
+              ]}
+              value={mailOrder}
+              onChange={setMailOrder}
+            />
+          </div>
+          <div className="mb-4">
+            <FilterChips
+              label="Filter emails"
+              options={[
+                { key: "all", label: "All emails" },
+                { key: "hold", label: "With a hold" },
+                { key: "approve", label: "With an approval" },
+                { key: "reject", label: "Rejected or routed" },
+                { key: "risky", label: "Sender flagged" },
+              ]}
+              value={mailFilter}
+              onChange={setMailFilter}
+              counts={counts}
+            />
+          </div>
+          {shown.length === 0 && (
+            <div className="rounded-[var(--radius-card)] border border-line">
+              <NoMatches onReset={reset} what="emails" />
+            </div>
+          )}
           <ul className="space-y-3">
-            {emails.map((e) => (
+            {shown.map((e) => (
               <li key={e.message_id} className="rounded-[var(--radius-card)] border border-line">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
                   <div className="min-w-0">

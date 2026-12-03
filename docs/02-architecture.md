@@ -18,7 +18,7 @@
 >   the PO ledger with running balances, duplicate and bank screens, India GST rules, hash-chained audit log,
 >   daily AI spend cap, and fail-safe holds.
 > - Storage: Postgres for data, a Docker volume for files. One shared login on the app's own sign-in page (a signed session cookie; every API route needs it) behind CloudFront.
-> - Tests: 188 example-based tests (pytest), ruff, mypy strict and the TypeScript check, plus the eval scripts in
+> - Tests: 190 example-based tests (pytest) and 15 UI unit tests (Vitest), ruff, mypy strict and the TypeScript check, plus the eval scripts in
 >   `eval/`. A GitHub Actions workflow runs lint, types and tests on every push.
 >
 > **Designed, not built**
@@ -1027,7 +1027,7 @@ Every block is checked at **three times**: when we build it, while it runs, and 
 | B13 Audit | Hash-chain tamper test (edit a row → verify fails) | Chain verified on demand | T14 |
 | B14 UI | Playwright end-to-end: upload → live stages → hold → resolve → resume | — | B6 review time, B11 user test |
 
-**Release gate (designed; built: CI runs lint, types and the 188 tests on every push, and the 22-case live eval is run by hand before a demo):** the deploy script runs `make prove` (lint, types, unit + property tests, full eval). It **refuses to deploy** if any hard KPI fails: wrong approvals > 0, determinism < 100%, idempotency < 100%, fail-safe < 100%, injection > 0.
+**Release gate (designed; built: CI runs lint, types and the 190 tests on every push, and the 22-case live eval is run by hand before a demo):** the deploy script runs `make prove` (lint, types, unit + property tests, full eval). It **refuses to deploy** if any hard KPI fails: wrong approvals > 0, determinism < 100%, idempotency < 100%, fail-safe < 100%, injection > 0.
 
 ---
 
@@ -1042,7 +1042,7 @@ a test, but the episode is the reason this list says *tested*, not *guaranteed*:
 - **Arithmetic is exact.** Decimal maths in code; the LLM never adds numbers.
 - **Same input → same decision** (cached reads, pure decision function).
 - **Never pays twice** (idempotency keys, ledger transactions).
-- **Never approves when:** bank details changed · any critical field isn't `TRUSTED` · any risk flag is open · vendor isn't approved · the cumulative PO balance would be exceeded · any stage errored. Checked by 188 example-based tests and the 22-case eval; property-based tests and a Z3 proof are designed, not built.
+- **Never approves when:** bank details changed · any critical field isn't `TRUSTED` · any risk flag is open · vendor isn't approved · the cumulative PO balance would be exceeded · any stage errored. Checked by 190 example-based tests and the 22-case eval; property-based tests and a Z3 proof are designed, not built.
 - **Fails safe:** every error path ends in hold.
 
 So the main way to pay something we shouldn't is **a wrong value marked `TRUSTED`**. That needs both readers to agree on the same wrong value, the value to be found on the page, and every validator to pass. Caveats: on scans, grounding and agreement both lean on Textract's OCR, so they aren't fully independent; and a wrong rule or wrong master data (a bad PO, a wrong vendor bank account on file) can also cause a bad approval. Those are covered by policy tests and master-data controls, not by the trust gate.

@@ -4,8 +4,10 @@ import { Link } from "react-router-dom";
 
 import { EmptyState, Page, Section } from "./components/Page";
 import { Pill } from "./components/Pill";
+import { FilterChips, NoMatches, SearchBox, SortTh } from "./components/Table";
 import { type Outcome, usePolling } from "./lib/api";
 import { OUTCOME, money, reasonText, relativeTime, seconds, usd } from "./lib/format";
+import { OUTCOME_RANK, amount, countBy, matchesQuery, sortRows, type Sort } from "./lib/table";
 
 interface ScoreRow {
   file: string;
@@ -69,24 +71,66 @@ interface Dashboard {
   median_decision_seconds: number | null;
 }
 
-function Tile({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "good" | "bad" }) {
+/** A headline number. Good or bad is said in words on a labelled chip (icon + text + tint), never by
+ * colouring the number: dark green on white reads as black. */
+function Tile({ label, value, hint, status }: { label: string; value: string; hint?: string; status?: { tone: "good" | "bad"; text: string } }) {
   return (
     <div className="rounded-[var(--radius-card)] border border-line p-4">
       <div className="eyebrow">{label}</div>
-      <div className={`num mt-2 text-[28px] leading-none font-medium tracking-tight ${tone === "bad" ? "text-rejected-ink" : tone === "good" ? "text-approved-ink" : "text-ink"}`}>
-        {value}
+      <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        <span className="num text-[clamp(1.25rem,2.1vw,1.75rem)] leading-none font-medium tracking-tight text-ink">{value}</span>
+        {status && (
+          <span
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+              status.tone === "good" ? "border-approved-edge bg-approved text-approved-ink" : "border-rejected-edge bg-rejected text-rejected-ink"
+            }`}
+          >
+            {status.tone === "good" ? <CheckIcon className="size-3" strokeWidth={2.5} aria-hidden /> : <X className="size-3" strokeWidth={2.5} aria-hidden />}
+            {status.text}
+          </span>
+        )}
       </div>
       {hint && <div className="mt-2 text-[12px] text-muted">{hint}</div>}
     </div>
   );
 }
 
+type ScoreFilter = "all" | "match" | "mismatch" | "notrun";
+const SCORE_FILTERS: { key: ScoreFilter; label: string; keep: (r: ScoreRow) => boolean }[] = [
+  { key: "all", label: "All cases", keep: () => true },
+  { key: "match", label: "As expected", keep: (r) => !!r.run && !!r.match },
+  { key: "mismatch", label: "Not as expected", keep: (r) => !!r.run && !r.match },
+  { key: "notrun", label: "Not run", keep: (r) => !r.run },
+];
+
 export function ScorecardPage() {
   const sc = usePolling<Scorecard>("/scorecard", 10_000);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<ScoreFilter>("all");
+  const [sort, setSort] = useState<Sort>(null);
+  const rows = sc.state === "ready" ? sc.data.rows : [];
+  const searched = rows.filter((r) => matchesQuery(query, r.file, r.note, r.expected, r.got, ...(r.reasons ?? []), ...(r.expected_reasons ?? [])));
+  const counts = countBy(searched, Object.fromEntries(SCORE_FILTERS.map((f) => [f.key, f.keep])));
+  const keep = SCORE_FILTERS.find((f) => f.key === filter)?.keep ?? (() => true);
+  const shown = sortRows(searched.filter(keep), sort, {
+    ok: (r) => (r.run ? (r.match ? 1 : 0) : null),
+    file: (r) => r.file,
+    expected: (r) => OUTCOME_RANK[r.expected] ?? null,
+    got: (r) => (r.got ? (OUTCOME_RANK[r.got] ?? null) : null),
+    fields: (r) => (r.fields_total ? (r.fields_ok ?? 0) / r.fields_total : null),
+    cost: (r) => amount(r.read_cost_usd),
+    read: (r) => r.read_latency_ms ?? null,
+  });
+  const reset = () => {
+    setQuery("");
+    setFilter("all");
+  };
   return (
     <Page eyebrow="Evaluation" title="Scorecard" subtitle="The latest run of every demo invoice, checked against its labelled expected decision and reasons.">
-      {sc.state !== "ready" ? (
+      {sc.state === "loading" ? (
         <EmptyState icon={ShieldCheck} title="Loading scorecard…" body="Comparing runs with ground truth." />
+      ) : sc.state === "error" ? (
+        <EmptyState icon={ShieldCheck} title="Couldn't load the scorecard" body={`${sc.error}. Retrying every few seconds.`} />
       ) : sc.data.evaluated === 0 ? (
         <EmptyState icon={ShieldCheck} title="No demo invoices run yet" body="Run the demo set (python3 eval/live_run.py) or upload the invoices in eval/data/invoices." />
       ) : (
@@ -96,7 +140,7 @@ export function ScorecardPage() {
             <Tile
               label="Wrong approvals"
               value={String(sc.data.wrong_approvals)}
-              tone={sc.data.wrong_approvals === 0 ? "good" : "bad"}
+              status={sc.data.wrong_approvals === 0 ? { tone: "good", text: "None" } : { tone: "bad", text: "Investigate" }}
               hint={sc.data.wrong_approval_upper_bound_95 !== null ? `0 seen, but at n=${sc.data.evaluated} the true rate could still be up to ≈${Math.round(sc.data.wrong_approval_upper_bound_95 * 100)}% (95%)` : undefined}
             />
             <Tile label="Decisions as expected" value={`${sc.data.decisions_matched}/${sc.data.evaluated}`} hint="Outcome and every expected reason" />
@@ -109,17 +153,33 @@ export function ScorecardPage() {
           </div>
           <p className="mt-2 text-[12px] text-muted">Cost basis: {sc.data.cost_basis}.</p>
 
-          <div className="mt-8 overflow-x-auto rounded-[var(--radius-card)] border border-line">
+          <div className="mt-8 mb-3 flex flex-wrap items-center gap-3">
+            <SearchBox value={query} onChange={setQuery} placeholder="Search file, note or reason" />
+            <FilterChips label="Filter cases" options={SCORE_FILTERS} value={filter} onChange={setFilter} counts={counts} />
+          </div>
+          <div className="overflow-x-auto rounded-[var(--radius-card)] border border-line">
             <table className="w-full text-[13px]">
               <thead className="bg-subtle">
                 <tr className="border-b border-line">
-                  {["", "Invoice", "Expected", "Got", "Reasons", "Fields", "Cost", "Read"].map((h, i) => (
-                    <th key={i} className={`eyebrow px-3 py-2.5 font-normal ${i >= 5 ? "text-right" : "text-left"}`}>{h}</th>
-                  ))}
+                  <SortTh label="✓" k="ok" sort={sort} onSort={setSort} pad="px-3" />
+                  <SortTh label="Invoice" k="file" sort={sort} onSort={setSort} pad="px-3" />
+                  <SortTh label="Expected" k="expected" sort={sort} onSort={setSort} pad="px-3" />
+                  <SortTh label="Got" k="got" sort={sort} onSort={setSort} pad="px-3" />
+                  <th className="eyebrow px-3 py-2.5 text-left font-normal">Reasons</th>
+                  <SortTh label="Fields" k="fields" sort={sort} onSort={setSort} pad="px-3" align="right" />
+                  <SortTh label="Cost" k="cost" sort={sort} onSort={setSort} pad="px-3" align="right" />
+                  <SortTh label="Read" k="read" sort={sort} onSort={setSort} pad="px-3" align="right" />
                 </tr>
               </thead>
               <tbody>
-                {sc.data.rows.map((r) => (
+                {shown.length === 0 && (
+                  <tr>
+                    <td colSpan={8}>
+                      <NoMatches onReset={reset} what="cases" />
+                    </td>
+                  </tr>
+                )}
+                {shown.map((r) => (
                   <tr key={r.file} className="border-b border-line last:border-0 align-top">
                     <td className="px-3 py-2.5">
                       {r.run ? r.match ? <CheckIcon className="size-4 text-approved-ink" aria-label="as expected" /> : <X className="size-4 text-rejected-ink" aria-label="mismatch" /> : <span className="text-faint">–</span>}
@@ -157,7 +217,8 @@ export function DashboardPage() {
   const [manualCost, setManualCost] = useState(9.4);
   const [perMonth, setPerMonth] = useState(500);
 
-  if (d.state !== "ready") return <Page eyebrow="Performance" title="Dashboard"><EmptyState icon={Gauge} title="Loading…" body="Reading the latest runs." /></Page>;
+  if (d.state === "loading") return <Page eyebrow="Performance" title="Dashboard"><EmptyState icon={Gauge} title="Loading…" body="Reading the latest runs." /></Page>;
+  if (d.state === "error") return <Page eyebrow="Performance" title="Dashboard"><EmptyState icon={Gauge} title="Couldn't load the dashboard" body={`${d.error}. Retrying every few seconds.`} /></Page>;
   const x = d.data;
   const touches = x.held + x.rejected + x.routed;
   const manualHours = (x.invoices * minutes) / 60;
@@ -177,7 +238,7 @@ export function DashboardPage() {
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {card ? (
-              <Tile label="Touchless on approvable" value={card.touchless_on_approvable} tone="good" hint={`Clean demo invoices approved with no human touch; ${card.unnecessary_holds} unnecessary holds`} />
+              <Tile label="Touchless on approvable" value={card.touchless_on_approvable} status={card.unnecessary_holds === 0 ? { tone: "good", text: "No extra holds" } : { tone: "bad", text: `${card.unnecessary_holds} extra holds` }} hint={`Clean demo invoices approved with no human touch; ${card.unnecessary_holds} unnecessary holds`} />
             ) : (
               <Tile label="Invoices decided" value={String(x.invoices)} hint={`${x.approved} approved · ${x.held} held · ${x.rejected} rejected`} />
             )}
@@ -214,7 +275,7 @@ export function DashboardPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <Tile label="Hours saved" value={saved.toFixed(1)} hint={`${manualHours.toFixed(1)} h manual vs ${actualHours.toFixed(1)} h on exceptions`} />
                   <Tile label="Labour saved" value={money(String(saved * hourly))} />
-                  <Tile label="AI cost / invoice" value={usd(aiCost)} hint={`vs ~$${manualCost.toFixed(2)} industry average`} tone="good" />
+                  <Tile label="AI cost / invoice" value={usd(aiCost)} hint={`vs ~$${manualCost.toFixed(2)} industry average`} status={aiCost < manualCost ? { tone: "good", text: "Below industry" } : { tone: "bad", text: "Above industry" }} />
                   <Tile label="Human touches" value={`${touches}/${x.invoices}`} hint="Each with one specific question" />
                   <Tile
                     label={`At ${perMonth} invoices a month`}
@@ -300,7 +361,7 @@ function ReasonBars({ counts, labels }: { counts: Record<string, number>; labels
   return (
     <ul className="space-y-2">
       {rows.map(([code, n]) => (
-        <li key={code} className="grid grid-cols-[minmax(0,1fr)_minmax(80px,2fr)_auto] items-center gap-3 text-[13px]" title={code}>
+        <li key={code} className="grid grid-cols-[minmax(0,1.6fr)_minmax(64px,1fr)_auto] items-center gap-3 text-[13px]" title={code}>
           <span className="truncate text-text">{labels[code] ?? code}</span>
           <span className="h-2 rounded-[3px] bg-sunken">
             <span className="block h-full rounded-[3px] bg-muted" style={{ width: `${(n / max) * 100}%` }} />
@@ -316,7 +377,7 @@ function Assumption({ label, value, onChange, step = 1 }: { label: string; value
   return (
     <label className="flex items-center justify-between gap-4 border-b border-line pb-2">
       <span className="text-muted">{label}</span>
-      <input type="number" min={0} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="num w-24 rounded-lg border border-line-strong px-2 py-1 text-right text-ink" />
+      <input type="number" min={0} step={step} value={value} onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0))} className="num w-24 rounded-lg border border-line-strong px-2 py-1 text-right text-ink" />
     </label>
   );
 }

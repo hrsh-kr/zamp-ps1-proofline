@@ -531,3 +531,42 @@ def test_explanations_keep_codes_capitalised():
     assert _lower_first("GSTIN 06AAKCN4821M1Z5 is valid") == "GSTIN 06AAKCN4821M1Z5 is valid"
     assert _lower_first("Line 1 bills a quantity of -5") == "line 1 bills a quantity of -5"
     assert _lower_first("A") == "a" and _lower_first("") == ""
+
+
+def test_run_list_limit_is_validated_not_a_server_error(app_env):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    with TestClient(create_app()) as client:
+        assert client.get("/api/runs?limit=-5").status_code == 422
+        assert client.get("/api/runs?limit=0").status_code == 422
+        assert client.get("/api/runs?limit=201").status_code == 422
+        assert client.get("/api/runs?limit=200").status_code == 200
+
+
+@needs_truth
+def test_every_read_endpoint_answers(app_env):
+    """Smoke test for routes no other test calls: master data, audit chain, page image, live stream."""
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    run = run_file("inv_clean_intra.pdf")
+    with TestClient(create_app()) as client:
+        pos = client.get("/api/master/purchase-orders").json()
+        assert pos and {"number", "vendor", "status", "lines"} <= set(pos[0])
+        assert client.get("/api/master/vendors").status_code == 200
+        posted = client.get("/api/master/posted-invoices").json()
+        assert any(
+            p["invoice_number"] == run.facts["fields"]["invoice_number"]["value"] for p in posted
+        )
+        audit = client.get("/api/audit/verify").json()
+        assert audit["ok"] is True
+        detail = client.get(f"/api/runs/{run.id}").json()
+        img = client.get(f"/api/documents/{detail['document_id']}/pages/1.png")
+        assert img.status_code == 200 and img.headers["content-type"] == "image/png"
+        assert client.get(f"/api/documents/{detail['document_id']}/pages/99.png").status_code == 404
+        stream = client.get(f"/api/runs/{run.id}/events?after=0").text
+        assert "event: stage" in stream and "event: end" in stream
+        assert "event: error" in client.get("/api/runs/nope/events").text

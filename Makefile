@@ -23,9 +23,9 @@ dev-glass: ## Run the UI with hot reload at http://localhost:5173
 test: ## Engine unit tests
 	cd engine && .venv/bin/python -m pytest
 
-lint: ## Lint + format check + types (engine) and typecheck (UI)
+lint: ## Lint + format check + types (engine); typecheck + unit tests (UI)
 	cd engine && .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy app
-	cd glass && npm run typecheck
+	cd glass && npm run typecheck && npm test
 
 check: lint test ## Everything that must pass before a commit
 

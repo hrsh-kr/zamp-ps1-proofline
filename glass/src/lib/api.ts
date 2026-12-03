@@ -362,8 +362,13 @@ export async function rerun(runId: string): Promise<string> {
 
 export type Loadable<T> =
   | { state: "loading" }
-  | { state: "ready"; data: T }
+  | { state: "ready"; data: T; stale?: string } // stale: the last refresh failed; data is the last good copy
   | { state: "error"; error: string };
+
+/** A failed refresh keeps the data already on screen (marked stale) instead of blanking the page. */
+export function afterPollError<T>(prev: Loadable<T>, error: string): Loadable<T> {
+  return prev.state === "ready" ? { state: "ready", data: prev.data, stale: error } : { state: "error", error };
+}
 
 /** Fetch and re-fetch on an interval (0 = once). */
 export function usePolling<T>(path: string | null, intervalMs: number): Loadable<T> {
@@ -377,7 +382,8 @@ export function usePolling<T>(path: string | null, intervalMs: number): Loadable
         .then((data) => alive && setValue({ state: "ready", data }))
         .catch((err: unknown) => {
           if (alive && !(err instanceof DOMException && err.name === "AbortError")) {
-            setValue({ state: "error", error: err instanceof Error ? err.message : String(err) });
+            const msg = err instanceof Error ? err.message : String(err);
+            setValue((prev) => afterPollError(prev, msg));
           }
         });
     void load();
