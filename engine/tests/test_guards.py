@@ -522,3 +522,12 @@ def test_an_empty_upload_says_it_is_empty(app_env):
     with TestClient(create_app()) as client:
         res = client.post("/api/runs", files={"file": ("empty.pdf", b"", "application/pdf")})
     assert res.status_code == 422 and "empty" in res.json()["detail"]
+
+
+def test_explanations_keep_codes_capitalised():
+    from app.pipeline.decide import _lower_first
+
+    assert _lower_first("PO-1080 line 1 ordered 100") == "PO-1080 line 1 ordered 100"
+    assert _lower_first("GSTIN 06AAKCN4821M1Z5 is valid") == "GSTIN 06AAKCN4821M1Z5 is valid"
+    assert _lower_first("Line 1 bills a quantity of -5") == "line 1 bills a quantity of -5"
+    assert _lower_first("A") == "a" and _lower_first("") == ""

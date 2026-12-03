@@ -191,6 +191,12 @@ export function DashboardPage() {
           </div>
 
           <div className="mt-8">
+            <Section label="Decisions">
+              <OutcomeBar approved={x.approved} held={x.held} rejected={x.rejected} routed={x.routed} />
+            </Section>
+            <Section label="Why invoices hold">
+              <ReasonBars counts={x.holds_by_reason} labels={x.reason_labels} />
+            </Section>
             <Section label="ROI">
               <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
                 <div className="space-y-3 text-[14px]">
@@ -216,15 +222,6 @@ export function DashboardPage() {
                     hint={`≈ ${money(String(Math.round(monthHoursSaved * hourly)))} of AP time a month, for ~${usd(aiCost * perMonth)} of AI`}
                   />
                 </div>
-              </div>
-            </Section>
-            <Section label="Holds by reason">
-              <div className="flex flex-wrap gap-2">
-                {Object.entries(x.holds_by_reason).map(([k, v]) => (
-                  <span key={k} title={k}>
-                    <Pill>{x.reason_labels[k] ?? k} · {v}</Pill>
-                  </span>
-                ))}
               </div>
             </Section>
             <Section label="Recent runs">
@@ -263,6 +260,55 @@ export function DashboardPage() {
         </>
       )}
     </Page>
+  );
+}
+
+/** One slim bar of every decision, split by outcome; each part labelled with its count. */
+function OutcomeBar({ approved, held, rejected, routed }: { approved: number; held: number; rejected: number; routed: number }) {
+  const parts = [
+    { key: "Approved", n: approved, cls: "bg-approved-mark" },
+    { key: "Held", n: held, cls: "bg-held-mark" },
+    { key: "Rejected", n: rejected, cls: "bg-coral" },
+    { key: "Routed", n: routed, cls: "bg-faint" },
+  ].filter((p) => p.n > 0);
+  const total = parts.reduce((a, p) => a + p.n, 0) || 1;
+  return (
+    <div>
+      <div className="flex h-2.5 gap-[2px]" role="img" aria-label={parts.map((p) => `${p.key} ${p.n}`).join(", ")}>
+        {parts.map((p) => (
+          <div key={p.key} className={`rounded-[3px] ${p.cls}`} style={{ width: `${(p.n / total) * 100}%` }} title={`${p.key}: ${p.n} of ${total}`} />
+        ))}
+      </div>
+      <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted">
+        {parts.map((p) => (
+          <span key={p.key} className="inline-flex items-center gap-1.5">
+            <span className={`inline-block size-2 rounded-[2px] ${p.cls}`} aria-hidden />
+            {p.key} <span className="num text-ink">{p.n}</span>
+            <span className="num">({Math.round((p.n / total) * 100)}%)</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Hold reasons ranked by count: the longest bar is the first thing to fix. */
+function ReasonBars({ counts, labels }: { counts: Record<string, number>; labels: Record<string, string> }) {
+  const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const max = Math.max(1, ...rows.map(([, n]) => n));
+  if (!rows.length) return <p className="text-[14px] text-muted">No holds.</p>;
+  return (
+    <ul className="space-y-2">
+      {rows.map(([code, n]) => (
+        <li key={code} className="grid grid-cols-[minmax(0,1fr)_minmax(80px,2fr)_auto] items-center gap-3 text-[13px]" title={code}>
+          <span className="truncate text-text">{labels[code] ?? code}</span>
+          <span className="h-2 rounded-[3px] bg-sunken">
+            <span className="block h-full rounded-[3px] bg-muted" style={{ width: `${(n / max) * 100}%` }} />
+          </span>
+          <span className="num w-6 text-right text-ink">{n}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

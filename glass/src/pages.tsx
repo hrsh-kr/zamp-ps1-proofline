@@ -3,6 +3,8 @@ import { ClipboardCheck, ScrollText } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { UsageBar, UsageLegend } from "./components/UsageBar";
+
 import { EmptyState, Page } from "./components/Page";
 import { Pill } from "./components/Pill";
 
@@ -177,8 +179,8 @@ export function LedgerPage() {
           <table className="w-full text-[14px]">
             <thead className="bg-subtle">
               <tr className="border-b border-line">
-                {["PO", "Vendor", "Line", "Ordered", "Received", "Billed", "Open"].map((h, i) => (
-                  <th key={h} className={`eyebrow px-4 py-2.5 font-normal ${i >= 3 ? "text-right" : "text-left"}`}>
+                {["PO", "Vendor", "Line", "Billed of ordered", "Ordered", "Received", "Billed", "Open"].map((h, i) => (
+                  <th key={h} className={`eyebrow px-4 py-2.5 font-normal ${i >= 4 ? "text-right" : "text-left"}`}>
                     {h}
                   </th>
                 ))}
@@ -191,6 +193,9 @@ export function LedgerPage() {
                     <td className="px-4 py-2.5 font-mono text-[13px] text-ink">{i === 0 ? po.number : ""}</td>
                     <td className="px-4 py-2.5 text-muted">{i === 0 ? po.vendor : ""}</td>
                     <td className="max-w-[280px] truncate px-4 py-2.5 text-text">{ln.description}</td>
+                    <td className="min-w-[200px] px-4 py-2.5">
+                      <UsageBar ordered={ln.qty} received={ln.received} before={ln.billed} />
+                    </td>
                     <td className="num px-4 py-2.5 text-right">{ln.qty}</td>
                     <td className="num px-4 py-2.5 text-right">{ln.received}</td>
                     <td className={`num px-4 py-2.5 text-right ${ln.billed > 0 ? "font-medium text-ink" : "text-muted"}`}>{ln.billed}</td>
@@ -202,6 +207,7 @@ export function LedgerPage() {
           </table>
         </div>
       )}
+      {pos.state === "ready" && pos.data.length > 0 && <UsageLegend withThisInvoice={false} />}
     </Page>
   );
 }

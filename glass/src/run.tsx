@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, Check as CheckIcon, Circle, Loader2, Minus, RotateCw, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check as CheckIcon, Circle, CircleCheck, CirclePause, CircleX, CornerUpRight, Loader2, Minus, RotateCw, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -259,6 +259,8 @@ function Resolve({ run, onDone }: { run: RunDetail; onDone: (runId: string) => v
   );
 }
 
+const VERDICT_ICON = { approve: CircleCheck, hold: CirclePause, reject: CircleX, route: CornerUpRight } as const;
+
 const VERDICT_TONE = {
   approve: "border-approved-edge bg-approved text-approved-ink",
   hold: "border-held-edge bg-held text-held-ink",
@@ -288,7 +290,13 @@ function Verdict({ run, currency }: { run: RunDetail; currency: string }) {
       <div className="flex flex-wrap items-start justify-between gap-6">
         <div className="max-w-2xl">
           {d.headline !== o.label && <div className="eyebrow mb-2 !text-current opacity-80">{o.label}</div>}
-          <div className="text-[26px] leading-tight font-medium tracking-[-0.01em]">{d.headline}</div>
+          <div className="flex items-start gap-2.5 text-[26px] leading-tight font-medium tracking-[-0.01em]">
+            {(() => {
+              const Icon = VERDICT_ICON[d.outcome];
+              return <Icon className="mt-[3px] size-7 shrink-0" strokeWidth={1.8} aria-hidden />;
+            })()}
+            <span>{d.headline}</span>
+          </div>
           <p className="mt-2 text-[15px] leading-relaxed opacity-90">{d.explanation}</p>
         </div>
         {run.total && (

@@ -46,6 +46,9 @@
   --color-rejected-ink: #a32d2d;
   --color-rejected-edge: #f6b8b8;
   --color-coral: #ef4a4a;
+  /* Chart marks for decisions (validated with the dataviz palette check; always labelled, 2px gaps). */
+  --color-approved-mark: #3f9a68;
+  --color-held-mark: #d4920f;
 
   --radius-card: 14px;
   --shadow-card: 0 1px 2px rgb(23 23 23 / 0.04);

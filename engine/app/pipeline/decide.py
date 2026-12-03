@@ -394,7 +394,11 @@ def _ungrounded_parts(facts: dict[str, Any]) -> list[str]:
 
 
 def _lower_first(s: str) -> str:
-    return s[0].lower() + s[1:] if s else s
+    """'Line 1 bills…' → 'line 1 bills…', to follow "because". Codes and names keep their case:
+    'PO-1080 line 1…' and 'GSTIN 06A…' stay as written (the second letter is a capital or digit)."""
+    if not s or (len(s) > 1 and not s[1].islower()):
+        return s
+    return s[0].lower() + s[1:]
 
 
 def _details(code: str, facts: dict[str, Any]) -> str:

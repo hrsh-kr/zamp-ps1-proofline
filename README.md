@@ -120,7 +120,7 @@ python3 eval/live_run.py                  # all 22 invoices through the live sta
 python3 eval/mailbox_run.py --reset       # the simulated mailbox: 11 emails, 13 attachments vs expected
 python3 eval/multipage_run.py             # 4 multi-page cases
 python3 eval/external_indian_gst.py fetch && python3 eval/external_indian_gst.py run   # 56 external invoices
-make check                                # lint + types + 187 tests (offline, no AWS cost)
+make check                                # lint + types + 188 tests (offline, no AWS cost)
 ```
 
 `POST /api/admin/reset-demo` (the "Reset demo data" button on the PO ledger page) restores the

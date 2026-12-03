@@ -2,6 +2,8 @@ import { AlertTriangle, ArrowRight, Check as CheckIcon, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { UsageBar, UsageLegend } from "./components/UsageBar";
+
 import { Pill } from "./components/Pill";
 import type { Facts, Finding } from "./lib/api";
 import { money } from "./lib/format";
@@ -114,8 +116,8 @@ export function PoMatch({ facts, currency, choose }: { facts: Facts; currency: s
         <table className="w-full text-[13px]">
           <thead className="bg-subtle">
             <tr>
-              {["Line", "Ordered", "Received", "Billed before", "This invoice", "Left after", "Price (PO → invoice)"].map((h, i) => (
-                <th key={h} className={`eyebrow px-3 py-2 font-normal whitespace-nowrap ${i ? "text-right" : "text-left"}`}>
+              {["Line", "Use of the line", "Ordered", "Received", "Billed before", "This invoice", "Left after", "Price (PO → invoice)"].map((h, i) => (
+                <th key={h} className={`eyebrow px-3 py-2 font-normal whitespace-nowrap ${i > 1 ? "text-right" : "text-left"}`}>
                   {h}
                 </th>
               ))}
@@ -127,6 +129,9 @@ export function PoMatch({ facts, currency, choose }: { facts: Facts; currency: s
                 <tr key={r.invoice_line} className="border-t border-line">
                   <td className="max-w-[200px] truncate px-3 py-2 text-ink" title={r.po_description}>
                     {r.po_line_no}. {r.po_description}
+                  </td>
+                  <td className="min-w-[210px] px-3 py-2">
+                    <UsageBar ordered={r.ordered ?? 0} received={r.received ?? 0} before={r.billed_by_others ?? 0} now={r.this_qty ?? 0} />
                   </td>
                   <td className="num px-3 py-2 text-right">{r.ordered}</td>
                   <td className="num px-3 py-2 text-right">{r.received}</td>
@@ -142,7 +147,7 @@ export function PoMatch({ facts, currency, choose }: { facts: Facts; currency: s
                 </tr>
               ) : (
                 <tr key={r.invoice_line} className="border-t border-line">
-                  <td colSpan={7} className="px-3 py-2 text-held-ink">
+                  <td colSpan={8} className="px-3 py-2 text-held-ink">
                     Invoice line {r.invoice_line} ({r.description}) matches no PO line
                   </td>
                 </tr>
@@ -151,6 +156,7 @@ export function PoMatch({ facts, currency, choose }: { facts: Facts; currency: s
           </tbody>
         </table>
       </div>
+      <UsageLegend />
     </div>
   );
 }
