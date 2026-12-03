@@ -3,13 +3,13 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { EmptyState, Page } from "./components/Page";
-import { Pill } from "./components/Pill";
+import { OutcomeNote, Pill } from "./components/Pill";
 import { FilterChips, NoMatches, SearchBox, SortSelect, SortTh } from "./components/Table";
 import { UsageBar, UsageLegend } from "./components/UsageBar";
 import { amount, countBy, matchesQuery, sortRows, type Sort } from "./lib/table";
 
 import { resetDemo, useHealth, usePolling, type PolicyOut, type PurchaseOrderOut, type RunSummary } from "./lib/api";
-import { money, relativeTime } from "./lib/format";
+import { money, reasonText, relativeTime } from "./lib/format";
 
 const OWNER_ORDER = ["Treasury", "Buyer", "Procurement", "AP clerk", "Vendor", "Controller"];
 
@@ -95,7 +95,13 @@ export function ReviewPage() {
                             <span className="truncate text-[13px] text-muted">{r.vendor_name ?? "Vendor not read"}</span>
                             {r.channel && <Pill mono>by email</Pill>}
                           </div>
-                          <div className="mt-1 text-[14px] text-held-ink">{r.headline}</div>
+                          {r.headline && (
+                            <div className="mt-1.5">
+                              <OutcomeNote inline tone="held" label="Held">
+                                {reasonText(r.headline)}
+                              </OutcomeNote>
+                            </div>
+                          )}
                           {r.question && (
                             <div className="mt-1.5 text-[14px] text-ink">
                               <span className="eyebrow mr-2">Question</span>
@@ -105,7 +111,7 @@ export function ReviewPage() {
                         </div>
                         <div className="flex items-start gap-4 text-right sm:flex-col sm:items-end sm:gap-1">
                           <span className="num text-[15px] text-ink">{money(r.total, r.currency ?? "INR")}</span>
-                          <span className="text-[12px] text-muted">held {relativeTime(r.created_at)}</span>
+                          <span className="text-[12px] text-muted">{relativeTime(r.created_at)}</span>
                         </div>
                       </Link>
                     </li>

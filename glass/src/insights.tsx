@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { EmptyState, Page, Section } from "./components/Page";
-import { Pill } from "./components/Pill";
+import { OutcomeNote, Pill } from "./components/Pill";
 import { FilterChips, NoMatches, SearchBox, SortTh } from "./components/Table";
 import { type Outcome, usePolling } from "./lib/api";
 import { OUTCOME, money, reasonText, relativeTime, seconds, usd } from "./lib/format";
@@ -163,9 +163,8 @@ export function ScorecardPage() {
                 <tr className="border-b border-line">
                   <SortTh label="✓" k="ok" sort={sort} onSort={setSort} pad="px-3" />
                   <SortTh label="Invoice" k="file" sort={sort} onSort={setSort} pad="px-3" />
-                  <SortTh label="Expected" k="expected" sort={sort} onSort={setSort} pad="px-3" />
-                  <SortTh label="Got" k="got" sort={sort} onSort={setSort} pad="px-3" />
-                  <th className="eyebrow px-3 py-2.5 text-left font-normal">Reasons</th>
+                  <SortTh label="Expected (reasons)" k="expected" sort={sort} onSort={setSort} pad="px-3" />
+                  <SortTh label="Got (reasons)" k="got" sort={sort} onSort={setSort} pad="px-3" />
                   <SortTh label="Fields" k="fields" sort={sort} onSort={setSort} pad="px-3" align="right" />
                   <SortTh label="Cost" k="cost" sort={sort} onSort={setSort} pad="px-3" align="right" />
                   <SortTh label="Read" k="read" sort={sort} onSort={setSort} pad="px-3" align="right" />
@@ -174,7 +173,7 @@ export function ScorecardPage() {
               <tbody>
                 {shown.length === 0 && (
                   <tr>
-                    <td colSpan={8}>
+                    <td colSpan={7}>
                       <NoMatches onReset={reset} what="cases" />
                     </td>
                   </tr>
@@ -189,11 +188,9 @@ export function ScorecardPage() {
                       <div className="mt-0.5 max-w-[320px] text-[12px] text-muted">{r.note}</div>
                     </td>
                     <td className="px-3 py-2.5">
-                      <Pill tone={OUTCOME[r.expected as keyof typeof OUTCOME]?.tone ?? "neutral"}>{r.expected}</Pill>
-                      {r.expected_reasons?.length ? <div className="mt-1 font-mono text-[11px] text-muted">{r.expected_reasons.join(", ")}</div> : null}
+                      <OutcomeAndReasons outcome={r.expected} reasons={r.expected_reasons} />
                     </td>
-                    <td className="px-3 py-2.5">{r.got ? <Pill tone={OUTCOME[r.got as keyof typeof OUTCOME]?.tone ?? "neutral"}>{r.got}</Pill> : <span className="text-faint">not run</span>}</td>
-                    <td className="max-w-[260px] px-3 py-2.5 font-mono text-[11px] text-muted">{r.reasons?.join(", ")}</td>
+                    <td className="px-3 py-2.5">{r.got ? <OutcomeAndReasons outcome={r.got} reasons={r.reasons} /> : <span className="text-faint">not run</span>}</td>
                     <td className="num whitespace-nowrap px-3 py-2.5 text-right">{r.fields_total ? `${r.fields_ok}/${r.fields_total}` : ""}</td>
                     <td className="num whitespace-nowrap px-3 py-2.5 text-right">{r.read_cost_usd ? usd(r.read_cost_usd) : ""}</td>
                     <td className="num whitespace-nowrap px-3 py-2.5 text-right">{r.read_latency_ms ? seconds(r.read_latency_ms) : ""}</td>
@@ -304,9 +301,12 @@ export function DashboardPage() {
                         <td className="max-w-[200px] truncate px-3 py-2 text-text">{r.vendor_name ?? "—"}</td>
                         <td className="num px-3 py-2 text-right text-ink">{money(r.total)}</td>
                         <td className="px-3 py-2">
-                          {r.outcome && <Pill tone={OUTCOME[r.outcome].tone}>{OUTCOME[r.outcome].label}</Pill>}
-                          {r.outcome !== "approve" && r.headline && (
-                            <span className="ml-2 text-[12px] text-muted">{reasonText(r.headline)}</span>
+                          {r.outcome && r.outcome !== "approve" && r.headline ? (
+                            <OutcomeNote tone={OUTCOME[r.outcome].tone} label={OUTCOME[r.outcome].label}>
+                              {reasonText(r.headline)}
+                            </OutcomeNote>
+                          ) : (
+                            r.outcome && <Pill tone={OUTCOME[r.outcome].tone}>{OUTCOME[r.outcome].label}</Pill>
                           )}
                         </td>
                       </tr>
@@ -348,6 +348,17 @@ function OutcomeBar({ approved, held, rejected, routed }: { approved: number; he
         ))}
       </div>
     </div>
+  );
+}
+
+/** An outcome with its reason codes, as one note; a plain pill when there are no reasons. */
+function OutcomeAndReasons({ outcome, reasons }: { outcome: string; reasons?: string[] }) {
+  const o = OUTCOME[outcome as keyof typeof OUTCOME];
+  if (!reasons?.length) return <Pill tone={o?.tone ?? "neutral"}>{o?.label ?? outcome}</Pill>;
+  return (
+    <OutcomeNote tone={o?.tone ?? "neutral"} label={o?.label ?? outcome}>
+      <span className="font-mono text-[11px] [overflow-wrap:anywhere]">{reasons.join(", ")}</span>
+    </OutcomeNote>
   );
 }
 

@@ -42,9 +42,11 @@
   --color-held: #fff4dc;
   --color-held-ink: #7a4f00;
   --color-held-edge: #f3d38e;
+  --color-held-head: #f7dc9f; /* header of a held note; held-ink on it is 5.3:1 */
   --color-rejected: #fdeded; /* coral tint, from rgba(239,74,74,.1) */
   --color-rejected-ink: #a32d2d;
   --color-rejected-edge: #f6b8b8;
+  --color-rejected-head: #f9cfcf; /* header of a rejected note; rejected-ink on it is 5.0:1 */
   --color-coral: #ef4a4a;
   /* Chart marks for decisions (validated with the dataviz palette check; always labelled, 2px gaps). */
   --color-approved-mark: #3f9a68;

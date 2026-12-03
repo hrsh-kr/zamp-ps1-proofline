@@ -3,7 +3,7 @@ import { useRef, useState, type DragEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { EmptyState, Page, PrimaryButton, Section } from "./components/Page";
-import { Pill } from "./components/Pill";
+import { OutcomeNote, Pill } from "./components/Pill";
 import { FilterChips, NoMatches, SearchBox, SortTh } from "./components/Table";
 import { uploadInvoice, usePolling, type RunSummary } from "./lib/api";
 import { OUTCOME, money, reasonText, relativeTime, seconds, usd } from "./lib/format";
@@ -224,11 +224,19 @@ function RunsTable({
                   </Pill>
                 ) : r.outcome ? (
                   <>
-                    <Pill tone={OUTCOME[r.outcome].tone}>{OUTCOME[r.outcome].label}</Pill>
-                    {r.outcome !== "approve" && r.headline && (
-                      <div className="mt-1 hidden max-w-[240px] text-[12px] leading-snug text-muted md:block">
-                        {reasonText(r.headline)}
-                      </div>
+                    {r.outcome !== "approve" && r.headline ? (
+                      <>
+                        <span className="lg:hidden">
+                          <Pill tone={OUTCOME[r.outcome].tone}>{OUTCOME[r.outcome].label}</Pill>
+                        </span>
+                        <div className="hidden w-[210px] lg:block">
+                          <OutcomeNote tone={OUTCOME[r.outcome].tone} label={OUTCOME[r.outcome].label}>
+                            {reasonText(r.headline)}
+                          </OutcomeNote>
+                        </div>
+                      </>
+                    ) : (
+                      <Pill tone={OUTCOME[r.outcome].tone}>{OUTCOME[r.outcome].label}</Pill>
                     )}
                     {r.resolution && (
                       <div className="mt-0.5 text-[12px] text-muted">

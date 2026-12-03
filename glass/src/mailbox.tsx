@@ -3,10 +3,10 @@ import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { EmptyState, Page } from "./components/Page";
-import { Pill } from "./components/Pill";
+import { OutcomeNote, Pill } from "./components/Pill";
 import { FilterChips, NoMatches, SearchBox, SortSelect } from "./components/Table";
 import { importMailbox, usePolling, type Facts, type InboxEmail, type SenderCheck } from "./lib/api";
-import { OUTCOME, money } from "./lib/format";
+import { OUTCOME, money, reasonText } from "./lib/format";
 import { countBy, matchesQuery, sortRows } from "./lib/table";
 import { sampleFile, useSamples } from "./samples";
 
@@ -211,6 +211,7 @@ export function MailboxPage() {
                 <ul className="divide-y divide-line">
                   {e.attachments.map((a) => {
                     const o = a.outcome ? OUTCOME[a.outcome as keyof typeof OUTCOME] : null;
+                    const note = a.status !== "running" && !!o && !!a.headline && a.outcome !== "approve";
                     return (
                       <li key={a.run_id}>
                         <Link to={`/runs/${a.run_id}`} className="grid gap-1 px-4 py-2.5 hover:bg-subtle sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -221,11 +222,17 @@ export function MailboxPage() {
                               {a.invoice_number && <span className="text-muted">· {a.invoice_number}</span>}
                               {a.vendor_name && <span className="truncate text-muted">· {a.vendor_name}</span>}
                             </div>
-                            {a.headline && a.outcome !== "approve" && <div className="mt-0.5 text-[13px] text-held-ink">{a.headline}</div>}
+                            {note && o && (
+                              <div className="mt-1.5">
+                                <OutcomeNote inline tone={o.tone} label={o.label}>
+                                  {reasonText(a.headline ?? "")}
+                                </OutcomeNote>
+                              </div>
+                            )}
                           </div>
                           <div className="flex items-center gap-3">
                             {a.total && <span className="num text-[14px] text-ink">{money(a.total)}</span>}
-                            {a.status === "running" ? <Pill mono tone="blue">checking…</Pill> : o ? <Pill tone={o.tone}>{o.label}</Pill> : <Pill mono>—</Pill>}
+                            {a.status === "running" ? <Pill mono tone="blue">checking…</Pill> : note ? null : o ? <Pill tone={o.tone}>{o.label}</Pill> : <Pill mono>—</Pill>}
                           </div>
                         </Link>
                       </li>
