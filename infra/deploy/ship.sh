@@ -7,13 +7,13 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 read -r _ IP < "$HERE/.instance"
 SSH=(ssh -i "$HOME/.ssh/proofline-key.pem" -o ConnectTimeout=15 "ec2-user@$IP")
 
-# Server Caddyfile = template + the existing login hash; the CloudFront secret check is kept
-# only once cloudfront.sh has created a secret (otherwise it would lock everyone out).
-HASH=$(grep -oE '\$2a\$[^[:space:]]+' "$HERE/.Caddyfile.server")
+# Server Caddyfile = the template; the CloudFront secret check is kept only once cloudfront.sh
+# has created a secret (otherwise it would lock everyone out). The login lives in .env.prod.
+grep -q '^PROOFLINE_LOGIN_HASH=' "$HERE/.env.prod" || { echo "no login in .env.prod; not deploying" >&2; exit 1; }
 if grep -q '^ORIGIN_SECRET=' "$HERE/.env.prod"; then
-  sed -e "s#{\$BASIC_USER} {\$BASIC_HASH}#zamp $HASH#" "$HERE/Caddyfile.prod" > "$HERE/.Caddyfile.server"
+  cp "$HERE/Caddyfile.prod" "$HERE/.Caddyfile.server"
 else
-  sed -e "s#{\$BASIC_USER} {\$BASIC_HASH}#zamp $HASH#" -e '/# cf-begin/,/# cf-end/d' "$HERE/Caddyfile.prod" > "$HERE/.Caddyfile.server"
+  sed -e '/# cf-begin/,/# cf-end/d' "$HERE/Caddyfile.prod" > "$HERE/.Caddyfile.server"
 fi
 chmod 600 "$HERE/.Caddyfile.server"
 

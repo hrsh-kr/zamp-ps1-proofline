@@ -18,6 +18,7 @@ dependencies = [
   "pyyaml>=6.0",
   "zxing-cpp>=2.2",      # reads e-invoice QR codes from page images
   "cryptography>=43",   # verifies the signed e-invoice QR (RS256)
+  "bcrypt>=4.2",        # checks the demo login's password hash
 ]
 
 [project.optional-dependencies]

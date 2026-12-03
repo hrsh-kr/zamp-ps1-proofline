@@ -1,7 +1,8 @@
 # Submission: Proofline (Zamp case study, PS-1)
 
 - **Live, runnable process:** https://d3ny6p7ry6rxiu.cloudfront.net
-  (the login is sent separately; it covers the UI, the API and the live run stream)
+  (sign in on the site's own page with the login sent separately; every invoice, decision, upload and the
+  live run stream need it. The page code and the downloadable demo sample invoices are public.)
 - **5-minute demo video:** _link to be added_
 - **Code and design:** https://github.com/hrsh-kr/zamp-ps1-proofline (private; access on request). Start with
   [README.md](README.md), which links the problem definition and the architecture docs

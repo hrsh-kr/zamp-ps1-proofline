@@ -7,7 +7,7 @@ export interface Health {
   env: string;
   time: string;
   database: "up" | "down";
-  reader_a_model: string;
+  reader_a_model: string | null;
   spend: { spent_today_usd: string; daily_cap_usd: string } | null;
 }
 
@@ -216,6 +216,10 @@ export class ApiError extends Error {
 
 async function check(res: Response): Promise<Response> {
   if (res.ok) return res;
+  if (res.status === 401 && !window.location.pathname.startsWith("/login")) {
+    // Signed out, or the session expired: go to the sign-in page and come back here after.
+    window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  }
   let detail = `${res.status} ${res.statusText}`;
   try {
     const body = (await res.json()) as { detail?: string };
@@ -224,6 +228,26 @@ async function check(res: Response): Promise<Response> {
     /* not JSON */
   }
   throw new ApiError(res.status, detail);
+}
+
+export interface Me {
+  user: string | null;
+  auth_required: boolean;
+}
+
+export async function signIn(username: string, password: string): Promise<Me> {
+  const res = await check(
+    await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    }),
+  );
+  return (await res.json()) as Me;
+}
+
+export async function signOut(): Promise<void> {
+  await fetch("/api/auth/logout", { method: "POST" });
 }
 
 export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {

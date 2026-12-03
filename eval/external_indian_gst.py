@@ -9,7 +9,7 @@ Usage (repo root):
   python3 eval/external_indian_gst.py fetch            # the fixed sample: 56 images + labels
   python3 eval/external_indian_gst.py run [BASE_URL]   # run them, score, write eval/out/...
   python3 eval/external_indian_gst.py rescore [BASE]   # score the stored runs again (no new reads)
-Optional env as live_run.py (PROOFLINE_BASIC_AUTH).
+Optional env as live_run.py (PROOFLINE_ADMIN_TOKEN).
 
 What it measures:
 - Field accuracy of each reader separately (A = Qwen3-VL, B = Textract) against the labels.
@@ -21,7 +21,6 @@ What it measures:
 
 from __future__ import annotations
 
-import base64
 import collections
 import json
 import os
@@ -87,8 +86,8 @@ BASE = "http://localhost:8090"
 
 def _headers(extra: dict | None = None) -> dict:
     h = {"Accept": "application/json", **(extra or {})}
-    if auth := os.environ.get("PROOFLINE_BASIC_AUTH"):
-        h["Authorization"] = "Basic " + base64.b64encode(auth.encode()).decode()
+    if tok := os.environ.get("PROOFLINE_ADMIN_TOKEN"):
+        h["X-Admin-Token"] = tok  # stands in for sign-in on a server
     return h
 
 

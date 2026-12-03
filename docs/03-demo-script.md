@@ -10,10 +10,10 @@
    root on a clean network (`C=https://d3ny6p7ry6rxiu.cloudfront.net`, login in `infra/deploy/.secrets`,
    admin token in `infra/deploy/.env.prod`):
    ```bash
-   export PROOFLINE_BASIC_AUTH='user:pass' PROOFLINE_ADMIN_TOKEN='…'
-   curl -u "$PROOFLINE_BASIC_AUTH" -H "X-Admin-Token: $PROOFLINE_ADMIN_TOKEN" -X POST "$C/api/admin/reset-demo?keep_runs=false"
+   export PROOFLINE_ADMIN_TOKEN='…'   # stands in for sign-in for scripts
+   curl -H "X-Admin-Token: $PROOFLINE_ADMIN_TOKEN" -X POST "$C/api/admin/reset-demo?keep_runs=false"
    python3 eval/live_run.py "$C"     # the 22 demo invoices once (cached reads, ~1 min)
-   curl -u "$PROOFLINE_BASIC_AUTH" -H "X-Admin-Token: $PROOFLINE_ADMIN_TOKEN" -X POST "$C/api/admin/reset-demo?keep_runs=true"
+   curl -H "X-Admin-Token: $PROOFLINE_ADMIN_TOKEN" -X POST "$C/api/admin/reset-demo?keep_runs=true"
    ```
    - The full reset (`keep_runs=false`) clears run history, so outside files and old fresh copies leave
      the Dashboard. Reader results stay cached, so the re-run costs nothing.
@@ -115,7 +115,7 @@ Dashboard and Policy are for the live interview, when someone asks.
 | The CloudFront URL doesn't load | Switch to the phone hotspot first (office/campus firewalls break it). Still down: run locally, `make up` → http://localhost:8090, then `python3 eval/live_run.py` (cached). Check the Mac's AWS credentials haven't expired (`aws sts get-caller-identity`) if fresh reads fail locally. |
 | Numbers look odd (Dashboard ≠ 18, invoices hold as duplicates) | Earlier runs are still in the ledger: rerun the "Before you start" reset sequence (2 minutes). |
 | You chose a PO or ran the mailbox during rehearsal | Same reset sequence before recording. |
-| Login prompt rejects the password | It's in `infra/deploy/.secrets`; if it was rotated, the new one is there too. |
+| The sign-in page rejects the password | It's in `infra/deploy/.secrets`; if it was rotated, the new one is there too. A wrong attempt waits a second before answering; there's no lockout. |
 
 ## Likely questions
 
@@ -128,7 +128,7 @@ Dashboard and Policy are for the live interview, when someone asks.
 | What happens after a hold? | It lands on the **Review** page, grouped by who must answer (Treasury, Buyer, AP clerk, Vendor) with the one question. "Which PO?" is answered in the app: the reviewer picks one of the listed POs with a name and reason, every check runs again, and the answer goes into the hash-chained audit log. Bank changes, duplicates and over-billing are deliberately *not* overridable in the app yet: recording a call-back (who, when, which number on file) is the next step. A hold never posts anything. |
 | What would you build next? | In order: shadow mode on real invoices (the only way to measure accuracy), a real mail connector with SPF/DKIM, an ERP adapter in place of the seeded tables, SSO roles with segregation of duties, bundle splitting, self-resolving holds (re-check when a goods receipt arrives), the policy what-if, e-invoice QR as a third reader. |
 | Why Qwen3-VL and Textract, not Claude? | Claude wasn't available on this AWS account's Bedrock (Marketplace agreement), so Qwen3-VL is Reader A behind an adapter; swapping it is one module. Textract is Reader B because it reads differently (OCR + expense model), which is what makes agreement meaningful. Nova Pro was tried and invented whole invoices. |
-| Why does code decide, not the model? | Same facts + same policy → same decision, recorded with the policy version, so it's auditable and testable (176 tests). Models are good readers and unreliable rule-followers on nested exceptions; here they only read, twice, and every value must be found on the page. |
+| Why does code decide, not the model? | Same facts + same policy → same decision, recorded with the policy version, so it's auditable and testable (187 tests). Models are good readers and unreliable rule-followers on nested exceptions; here they only read, twice, and every value must be found on the page. |
 | What's the worst bug you found? | On the last night a strict review found three ways a bad invoice was approved: a negative quantity (which also freed PO balance, so the same goods could be billed twice), a USD invoice against a rupee PO, and an invoice with no buyer GSTIN. All three now hold, each with a test. The root cause: my test invoices and my tests came from the same generator, so it never produced those cases. Next I'd add property-based tests that generate the odd cases on purpose. |
 | What does "up to about 13%" mean? | With 0 wrong approvals in 22 cases, the 95% upper bound on the true wrong-approval rate is 1 − 0.05^(1/22) ≈ 13%. Small samples can't prove low error rates; that's why the next step is shadow mode on real invoices. |
 | How does it scale? | Stateless API on Postgres; reads are cached by file hash, prompt version and model, so re-runs cost nothing; posting re-reads the PO balance under per-PO advisory locks with a unique (vendor, invoice number) backstop (tested with two invoices racing: one posts, one holds); the event log is hash-chained with a single writer. Throughput is bound by the readers (~10 s, parallel per invoice), so more workers scale it linearly; a daily spend cap holds instead of overspending. |

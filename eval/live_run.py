@@ -2,14 +2,13 @@
 with ground truth: decision, reasons, field accuracy, cost and latency.
 
 Usage (repo root):  python3 eval/live_run.py [BASE_URL]      (default http://localhost:8090)
-Optional env: PROOFLINE_BASIC_AUTH=user:pass, PROOFLINE_ADMIN_TOKEN=... (for a non-local reset).
+Optional env: PROOFLINE_ADMIN_TOKEN=... (on a server: stands in for sign-in and allows the reset).
 Groups run in `seq` order on freshly reset demo data, one invoice at a time, so order-dependent
 cases (split billing) are deterministic. Results go to eval/out/live_run.json.
 """
 
 from __future__ import annotations
 
-import base64
 import json
 import os
 import sys
@@ -29,8 +28,6 @@ HEADER_FIELDS = ["invoice_number", "invoice_date", "po_number", "vendor_gstin", 
 
 def _req(path: str, method: str = "GET", body: bytes | None = None, headers: dict | None = None) -> dict:
     h = dict(headers or {})
-    if auth := os.environ.get("PROOFLINE_BASIC_AUTH"):
-        h["Authorization"] = "Basic " + base64.b64encode(auth.encode()).decode()
     if tok := os.environ.get("PROOFLINE_ADMIN_TOKEN"):
         h["X-Admin-Token"] = tok
     req = urllib.request.Request(BASE + path, data=body, method=method, headers=h)

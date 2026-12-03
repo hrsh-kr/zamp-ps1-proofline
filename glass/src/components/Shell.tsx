@@ -1,8 +1,8 @@
-import { BookOpen, ClipboardCheck, Gauge, Inbox, Mail, ScrollText, ShieldCheck } from "lucide-react";
-import type { ReactNode } from "react";
+import { BookOpen, ClipboardCheck, Gauge, Inbox, LogOut, Mail, ScrollText, ShieldCheck } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 
-import { useHealth } from "../lib/api";
+import { getJson, signOut, useHealth, type Me } from "../lib/api";
 import { StatusPill } from "./StatusPill";
 
 const nav = [
@@ -18,6 +18,11 @@ const nav = [
 export function Shell({ children }: { children: ReactNode }) {
   const health = useHealth();
   const spend = health.state === "ready" ? health.data.spend : null;
+  const [me, setMe] = useState<Me | null>(null);
+  useEffect(() => {
+    getJson<Me>("/auth/me").then(setMe, () => setMe(null));
+  }, []);
+  const out = () => void signOut().then(() => window.location.assign("/login"));
 
   return (
     <div className="flex h-full">
@@ -55,6 +60,11 @@ export function Shell({ children }: { children: ReactNode }) {
               v{health.data.version} · {health.data.env}
             </div>
           )}
+          {me?.auth_required && me.user && (
+            <button type="button" onClick={out} className="flex min-h-9 items-center gap-2 text-[13px] text-muted hover:text-ink">
+              <LogOut className="size-4" strokeWidth={1.6} aria-hidden /> Sign out ({me.user})
+            </button>
+          )}
         </div>
       </aside>
 
@@ -78,6 +88,11 @@ export function Shell({ children }: { children: ReactNode }) {
               {label}
             </NavLink>
           ))}
+          {me?.auth_required && me.user && (
+            <button type="button" onClick={out} className="shrink-0 rounded-full px-3 py-1.5 text-[13px] text-muted">
+              Sign out
+            </button>
+          )}
         </nav>
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       </div>

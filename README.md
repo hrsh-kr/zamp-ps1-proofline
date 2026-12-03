@@ -120,7 +120,7 @@ python3 eval/live_run.py                  # all 22 invoices through the live sta
 python3 eval/mailbox_run.py --reset       # the simulated mailbox: 11 emails, 13 attachments vs expected
 python3 eval/multipage_run.py             # 4 multi-page cases
 python3 eval/external_indian_gst.py fetch && python3 eval/external_indian_gst.py run   # 56 external invoices
-make check                                # lint + types + 176 tests (offline, no AWS cost)
+make check                                # lint + types + 187 tests (offline, no AWS cost)
 ```
 
 `POST /api/admin/reset-demo` (the "Reset demo data" button on the PO ledger page) restores the
@@ -136,8 +136,12 @@ infra/deploy/cloudfront.sh  # once: CloudFront in front, origin locked to it
 
 Viewers reach it through CloudFront (HTTPS, no caching). The origin only accepts CloudFront: port 443
 is open to CloudFront's address list alone, and Caddy also checks a secret header CloudFront adds.
-The origin certificate comes from Let's Encrypt. A shared demo login covers every route, including
-the API and the live stream (verified through CloudFront: a 16 s live read streams to the end). Uploads are capped at 10 MB. There are no AWS keys on the server;
+The origin certificate comes from Let's Encrypt. Sign-in is the app's own page (`/login`): a shared
+demo login sets a signed, HttpOnly session cookie (12 hours), and every API route needs it, including
+uploads, page images and the live stream. The page code and the demo sample files (`/samples/`, made-up
+invoices) are public; they hold no company data. A wrong password waits a
+second before answering (no lockout: behind CloudFront many viewers can share one address). On the
+server, a missing login configuration shuts the API rather than opening it. Scripts use the admin token instead. Uploads are capped at 10 MB. There are no AWS keys on the server;
 it runs as the `proofline-ec2` instance role.
 
 ## Cost controls

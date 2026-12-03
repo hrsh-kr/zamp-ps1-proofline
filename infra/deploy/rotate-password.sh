@@ -2,14 +2,14 @@
 # Change the shared demo login, then redeploy and prove it works.
 #   infra/deploy/rotate-password.sh            # generate a random password
 #   infra/deploy/rotate-password.sh --custom   # type your own (hidden, asked twice)
-# The password is stored in .secrets (never printed) and its bcrypt hash goes into the server
-# Caddyfile. All or nothing: if the deploy fails, or the new login doesn't get HTTP 200 on the
-# live site afterwards, the old files are restored and redeployed, so the file and the site
-# never disagree. The old password stops working only once the new one is proven.
+# The password is stored in .secrets (never printed) and its bcrypt hash goes into .env.prod
+# (PROOFLINE_LOGIN_HASH, base64), which the engine's sign-in reads. All or nothing: if the deploy
+# fails, or signing in with the new password doesn't succeed on the live site afterwards, the old
+# files are restored and redeployed, so the file and the site never disagree.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SEC="$HERE/.secrets"
-CF="$HERE/.Caddyfile.server"
+ENVF="$HERE/.env.prod"
 
 if [[ "${1:-}" == "--custom" ]]; then
   read -rsp "New demo password (min 12 characters): " PW; echo
@@ -30,12 +30,12 @@ HASH=$(printf '%s\n%s\n' "$PW" "$PW" | docker run -i --rm caddy:2-alpine caddy h
 BACKUP="$(mktemp -d)"
 chmod 700 "$BACKUP"
 cp -p "$SEC" "$BACKUP/secrets"
-cp -p "$CF" "$BACKUP/caddyfile"
+cp -p "$ENVF" "$BACKUP/envprod"
 
 rollback() {
   echo "FAILED: $1. Restoring the previous login and redeploying it..." >&2
   cp -p "$BACKUP/secrets" "$SEC"
-  cp -p "$BACKUP/caddyfile" "$CF"
+  cp -p "$BACKUP/envprod" "$ENVF"
   if "$HERE/ship.sh" >/dev/null 2>&1; then
     echo "Restored: the previous password (in .secrets) is live again. Nothing changed." >&2
   else
@@ -54,25 +54,29 @@ here, new_hash = Path(sys.argv[1]), sys.argv[2]
 pw = os.fdopen(3).read()
 sec = here / ".secrets"
 sec.write_text(re.sub(r"(?m)^password=.*$", lambda _: f"password={pw}", sec.read_text()))
-cf = here / ".Caddyfile.server"
-text, n = re.subn(r"\$2a\$\S+", lambda _: new_hash, cf.read_text())
-assert n == 1, "expected exactly one login hash in .Caddyfile.server"
-cf.write_text(text)
+import base64
+env = here / ".env.prod"
+b64 = base64.b64encode(new_hash.encode()).decode()
+text, n = re.subn(r"(?m)^PROOFLINE_LOGIN_HASH=.*$", lambda _: f"PROOFLINE_LOGIN_HASH={b64}", env.read_text())
+assert n == 1, "expected exactly one PROOFLINE_LOGIN_HASH line in .env.prod"
+env.write_text(text)
 PY
-chmod 600 "$SEC" "$CF"
+chmod 600 "$SEC" "$ENVF"
 
 "$HERE/ship.sh" || rollback "the deploy failed"
 
-# Prove it: the new login must get 200 on the live site (the password goes to curl on stdin).
+# Prove it: signing in with the new password must succeed on the live site (the JSON body,
+# password included, goes to curl on stdin, not the command line).
 read -r _ HOST < "$HERE/.cloudfront"
 USER_NAME=$(sed -n 's/^user=//p' "$SEC")
 for attempt in 1 2 3 4 5 6; do
-  CODE=$(printf 'user = "%s:%s"\n' "$USER_NAME" "$PW" | curl -s -o /dev/null -w '%{http_code}' --config - "https://$HOST/api/health" || true)
+  CODE=$(python3 -c 'import json,sys; print(json.dumps({"username": sys.argv[1], "password": sys.stdin.read().rstrip("\n")}))' "$USER_NAME" <<<"$PW" \
+    | curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data @- "https://$HOST/api/auth/login" || true)
   [[ "$CODE" == "200" ]] && break
   sleep 5
 done
 unset PW
-[[ "$CODE" == "200" ]] || rollback "the new login got HTTP $CODE on the live site, not 200"
+[[ "$CODE" == "200" ]] || rollback "signing in with the new password got HTTP $CODE on the live site, not 200"
 
 rm -rf "$BACKUP"
 echo "changed and verified (HTTP 200): the new password is in infra/deploy/.secrets; the old one no longer works."

@@ -2,7 +2,7 @@
 # Put CloudFront in front of the EC2 origin and lock the origin to CloudFront.
 #   - viewer: https://<id>.cloudfront.net (AWS-managed cert), HTTP→HTTPS redirect
 #   - nothing cached (managed CachingDisabled); all viewer headers except Host forwarded
-#     (so the basic-auth Authorization header reaches Caddy, and Caddy sees its own hostname)
+#     (so the sign-in cookie reaches the engine, and Caddy sees its own hostname)
 #   - origin over HTTPS to the sslip hostname (Caddy's Let's Encrypt cert matches it)
 #   - a secret X-Origin-Secret header from CloudFront that Caddy requires
 #   - 443 on the security group restricted to CloudFront's origin-facing prefix list

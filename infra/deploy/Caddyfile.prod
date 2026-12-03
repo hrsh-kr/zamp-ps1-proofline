@@ -10,10 +10,8 @@
 	respond @direct "Use the demo URL." 403
 	# cf-end
 
-	# One shared demo login covers everything: pages, API, uploads and the live event stream.
-	basic_auth {
-		{$BASIC_USER} {$BASIC_HASH}
-	}
+	# Sign-in is the app's own (/login, engine/app/auth.py): every /api route needs the session
+	# cookie. The pages themselves hold no data.
 
 	request_body {
 		max_size 10MB

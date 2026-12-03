@@ -2,7 +2,7 @@
 
 Usage (repo root):  python3 eval/mailbox_run.py [BASE_URL] [--reset] [--reimport]
                     (default http://localhost:8090)
-Optional env: PROOFLINE_BASIC_AUTH=user:pass, PROOFLINE_ADMIN_TOKEN=... (for --reset on a server).
+Optional env: PROOFLINE_ADMIN_TOKEN=... (on a server: stands in for sign-in and allows --reset).
 
 --reset clears the ledger and run history first (reset-demo, keep_runs=false), so earlier
 approvals don't turn mailbox invoices into duplicates. The mailbox is its own demo segment.
@@ -10,7 +10,6 @@ approvals don't turn mailbox invoices into duplicates. The mailbox is its own de
 
 from __future__ import annotations
 
-import base64
 import json
 import os
 import sys
@@ -27,8 +26,6 @@ BASE = (args[0] if args else "http://localhost:8090").rstrip("/")
 
 def _headers(extra: dict[str, str] | None = None) -> dict[str, str]:
     h = {"Accept": "application/json", **(extra or {})}
-    if auth := os.environ.get("PROOFLINE_BASIC_AUTH"):
-        h["Authorization"] = "Basic " + base64.b64encode(auth.encode()).decode()
     if tok := os.environ.get("PROOFLINE_ADMIN_TOKEN"):
         h["X-Admin-Token"] = tok
     return h

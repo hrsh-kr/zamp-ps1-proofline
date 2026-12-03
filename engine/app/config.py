@@ -37,7 +37,14 @@ class Settings(BaseSettings):
     textract_usd_per_page: Decimal = Decimal("0.01")
 
     # Admin routes (demo reset) answer only when env=local or this token is sent as X-Admin-Token.
+    # The same token also stands in for a signed-in session (scripts and evals).
     admin_token: str | None = None
+
+    # Sign-in (app/auth.py): one shared demo login. No hash outside prod means sign-in is off.
+    login_user: str = ""
+    login_hash: str = ""  # bcrypt, plain or base64-encoded
+    session_secret: str = ""
+    session_hours: int = Field(default=12, ge=1, le=168)
 
     # Spend guard: every billed model/OCR call is checked against this daily cap.
     daily_spend_cap_usd: Decimal = Field(default=Decimal("5.00"), ge=0)
