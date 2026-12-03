@@ -710,3 +710,62 @@ def test_unreadable_buyer_gstin_and_combined_rate_overcharge_never_approve():
     g = facts(tax=(("CGST", "18", "886.50"), ("SGST", "18", "886.50")), total="6698.00")
     d = decide.decide(checked(g))
     assert d["outcome"] == "hold" and {"TAX_AMOUNT_MISMATCH", "TOTAL_MISMATCH"} & set(d["reasons"])
+
+
+# --- mixed GST rates, HSNs not in the tax master -----------------------------------------------
+
+# 3200 + 575 at 18% (679.50) and 1150 at 5% (57.50): 737.00 tax, printed as one row pair per rate.
+_MIXED = (
+    ("CGST", "9", "339.75"),
+    ("SGST", "9", "339.75"),
+    ("CGST", "2.5", "28.75"),
+    ("SGST", "2.5", "28.75"),
+)
+
+
+def _tax_check(f: dict, **kw) -> dict:
+    return {c["id"]: c for c in validate.run_checks(f, COMPANY, TODAY, hsn_rate=_rates(), **kw)}[
+        "tax_amounts"
+    ]
+
+
+def test_mixed_rates_with_unlisted_hsns_pass_when_each_rates_tax_fits_its_lines():
+    f = facts(tax=_MIXED, total="5662.00")
+    held = _tax_check(f)  # policy off: honest "can't verify", as before
+    assert held["reason"] == "TAX_NOT_VERIFIABLE"
+    ok = _tax_check(f, accept_consistent_unlisted=True)
+    assert ok["status"] == "pass" and "lines 1, 2 at 18%" in ok["detail"]
+    assert "line 3 at 5%" in ok["detail"] and "weren't checked against the goods" in ok["detail"]
+    f = checked(f)
+    f["checks"] = validate.run_checks(
+        f, COMPANY, TODAY, hsn_rate=_rates(), accept_consistent_unlisted=True
+    )
+    assert decide.decide(f)["outcome"] == "approve"
+
+
+def test_mixed_rates_that_no_assignment_of_lines_explains_still_hold():
+    # The 5% row claims 40.00 of tax: no set of these lines is 800.00 at 5%.
+    bad = (_MIXED[0], _MIXED[1], ("CGST", "2.5", "40.00"), ("SGST", "2.5", "40.00"))
+    f = facts(tax=bad, total="5686.50")
+    assert _tax_check(f, accept_consistent_unlisted=True)["reason"] == "TAX_NOT_VERIFIABLE"
+    # Too many lines to search: also unverifiable, never a pass.
+    many = facts(tax=_MIXED, total="5662.00")
+    many["lines"] = many["lines"] * 4
+    assert _tax_check(many, accept_consistent_unlisted=True)["status"] == "fail"
+
+
+def test_a_listed_wrong_rate_still_fails_when_the_split_policy_is_on():
+    # HSN 7318 is 18% in the tax master; the invoice bills those lines at 5%: caught by the HSN check.
+    f = _with_hsn(
+        facts(tax=(("CGST", "2.5", "245.25"), ("SGST", "2.5", "245.25")), total="5415.50"),
+        "7318",
+        "7318",
+        "7318",
+    )
+    checks = {
+        c["id"]: c
+        for c in validate.run_checks(
+            f, COMPANY, TODAY, hsn_rate=_rates(h7318="18"), accept_consistent_unlisted=True
+        )
+    }
+    assert checks["gst_rate"]["reason"] == "TAX_RATE_MISMATCH"

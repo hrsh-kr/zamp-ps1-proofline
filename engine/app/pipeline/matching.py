@@ -70,6 +70,19 @@ def fingerprint(lines: Sequence[tuple[int | None, Decimal | None]]) -> str:
     return ";".join(parts)
 
 
+# Words that make a line a charge on the delivery (freight, packing...) rather than goods. Only used
+# for a line that matches no PO line, and its amount is capped by policy (matching.extra_charge_max_pct).
+_CHARGE_WORDS = re.compile(
+    r"\b(freight|shipping|transport(?:ation)?|cartage|courier|handling|packing|packaging|"
+    r"forwarding|loading|unloading|delivery|logistics)\b",
+    re.IGNORECASE,
+)
+
+
+def is_charge_description(desc: str) -> bool:
+    return bool(_CHARGE_WORDS.search(desc or ""))
+
+
 def line_cost(
     inv_desc: str,
     inv_hsn: str | None,

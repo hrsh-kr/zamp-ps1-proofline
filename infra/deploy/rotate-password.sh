@@ -3,7 +3,9 @@
 #   infra/deploy/rotate-password.sh            # generate a random password
 #   infra/deploy/rotate-password.sh --custom   # type your own (hidden, asked twice)
 # The password is stored in .secrets (never printed) and its bcrypt hash goes into .env.prod
-# (PROOFLINE_LOGIN_HASH, base64), which the engine's sign-in reads. All or nothing: if the deploy
+# (PROOFLINE_LOGIN_HASH, base64), which the engine's sign-in reads. The session secret
+# (PROOFLINE_SESSION_SECRET) is replaced too, so cookies issued under the old password stop working
+# at once instead of lasting up to 12 hours. All or nothing: if the deploy
 # fails, or signing in with the new password doesn't succeed on the live site afterwards, the old
 # files are restored and redeployed, so the file and the site never disagree.
 set -euo pipefail
@@ -59,6 +61,9 @@ env = here / ".env.prod"
 b64 = base64.b64encode(new_hash.encode()).decode()
 text, n = re.subn(r"(?m)^PROOFLINE_LOGIN_HASH=.*$", lambda _: f"PROOFLINE_LOGIN_HASH={b64}", env.read_text())
 assert n == 1, "expected exactly one PROOFLINE_LOGIN_HASH line in .env.prod"
+import secrets
+text, n = re.subn(r"(?m)^PROOFLINE_SESSION_SECRET=.*$", lambda _: f"PROOFLINE_SESSION_SECRET={secrets.token_hex(32)}", text)
+assert n == 1, "expected exactly one PROOFLINE_SESSION_SECRET line in .env.prod"
 env.write_text(text)
 PY
 chmod 600 "$SEC" "$ENVF"

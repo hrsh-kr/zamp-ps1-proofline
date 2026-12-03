@@ -156,6 +156,12 @@ export function PoMatch({ facts, currency, choose }: { facts: Facts; currency: s
           </tbody>
         </table>
       </div>
+      {m.charges && m.charges.length > 0 && (
+        <p className="mt-2 text-[13px] text-muted">
+          Not on the PO, accepted within the policy limit:{" "}
+          {m.charges.map((c) => `line ${c.invoice_line} (${c.description}) ${money(c.amount, currency)}`).join("; ")}.
+        </p>
+      )}
       <UsageLegend />
     </div>
   );

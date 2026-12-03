@@ -5,25 +5,23 @@ tolerances:
   # A line's price may differ from the PO price by the LOWER of these two.
   price_pct: 2.0          # percent of the PO unit price
   price_abs_inr: 500.00   # rupees per line
-  # The invoice subtotal may exceed the PO's remaining value by at most this much.
-  header_pct: 1.0
 
 matching:
   three_way: true         # quantity billed must not exceed quantity received
   allow_inferred_po: true # approve when no PO is printed but exactly one open PO fits
+  extra_charge_max_pct: 0 # freight / packing lines not on the PO accepted up to this % of the goods; 0 = hold (off for now: not yet live-tested)
 
 duplicates:
   window_days: 90         # compare against invoices posted in this window
   possible_threshold: 0.7 # similarity score at or above which an invoice is held as a possible duplicate
-  max_gap_days: 25        # invoices further apart than this are repeat purchases, not duplicates
-
-risk:
-  bank_details_changed: hold   # never pay into an account that isn't verified in the vendor master
 
 approvals:
   second_approver_over_inr: 500000.00
 
 tax_master:
+  # Mixed-rate invoice, HSNs not all listed: approve when its own tax rows are consistent. false = hold.
+  # Off: a vendor that swaps the rates between lines still fits, so it could approve an overcharge.
+  accept_consistent_unlisted: false
   # The GST rate the buyer's tax master expects for each HSN it buys, applied on the invoice's date.
   # A rate that changed is listed as periods. Values for the demo company's purchases; a real
   # deployment syncs this from the ERP's tax setup. A line whose HSN isn't listed isn't checked.

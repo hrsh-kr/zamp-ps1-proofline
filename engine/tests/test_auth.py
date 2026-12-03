@@ -112,3 +112,19 @@ def test_without_a_login_configured_locally_sign_in_is_off(app_env):
     with TestClient(create_app()) as client:
         assert client.get("/api/runs").status_code == 200
         assert client.get("/api/auth/me").json() == {"user": None, "auth_required": False}
+
+
+def test_a_burst_of_sign_ins_can_not_take_every_worker(signin):
+    # All password-check slots busy: the next attempt is turned away at once, and the rest of the
+    # API (which shares the same threadpool) still answers.
+    from app.api import auth as auth_api
+
+    slots = [auth_api._CHECKS.acquire(blocking=False) for _ in range(4)]
+    try:
+        assert all(slots)
+        assert _login(signin).status_code == 429
+        assert signin.get("/api/health").status_code == 200
+    finally:
+        for _ in slots:
+            auth_api._CHECKS.release()
+    assert _login(signin).status_code == 200

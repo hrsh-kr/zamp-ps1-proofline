@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
+from itertools import product
 from typing import Any, Literal
 
 from app.pipeline.normalize import parse_date, parse_int, parse_money
@@ -94,6 +95,47 @@ def _norm_date(s: str) -> str:
 def _norm_money(s: str) -> str:
     value = parse_money(s)
     return f"{value:.2f}" if value is not None else s  # 19824.0 and 19824.00 are the same
+
+
+SPLIT_MAX_LINES = 10  # the search tries every way to give each line one rate: 3^10 at most
+
+
+def _split_by_rate(
+    lines: list[dict[str, Any]], taxes: list[dict[str, Any]]
+) -> list[Decimal] | None:
+    """For an invoice charging several GST rates whose HSNs the tax master doesn't know: a rate for
+    each line (from the rates the invoice itself prints) such that every rate's printed tax equals
+    that rate times its lines. None when no assignment fits, or the invoice is too big to search.
+
+    This checks the invoice's own arithmetic, not whether each rate is the legal one for its goods
+    (that needs the HSN in the tax master), so a fit is reported as "rates not verified"."""
+    tax_by_rate: dict[Decimal, Decimal] = {}
+    for t in taxes:
+        ttype = (t["type"]["value"] or "").upper()
+        rate, amt = parse_money(t["rate_percent"]["value"]), parse_money(t["amount"]["value"])
+        if rate is None or amt is None:
+            return None
+        share = _row_rate(ttype, rate)
+        if "IGST" in ttype:
+            slab = share
+        elif any(k in ttype for k in ("CGST", "SGST", "UTGST")):
+            slab = share * 2
+        else:
+            return None  # cess and other taxes aren't a share of the taxable value
+        tax_by_rate[slab] = tax_by_rate.get(slab, Decimal("0")) + amt
+    amounts = [parse_money(ln["amount"]["value"]) for ln in lines]
+    rates = sorted(r for r in tax_by_rate if r > 0)
+    if not rates or len(rates) != len(tax_by_rate) or len(rates) > 3:
+        return None
+    if any(a is None for a in amounts) or not 0 < len(amounts) <= SPLIT_MAX_LINES:
+        return None
+    for combo in product(rates, repeat=len(amounts)):
+        base = dict.fromkeys(rates, Decimal("0"))
+        for rate, amt in zip(combo, amounts, strict=True):
+            base[rate] += amt  # type: ignore[operator]
+        if all(abs(base[r] * r / 100 - tax_by_rate[r]) <= Decimal("1.00") for r in rates):
+            return list(combo)
+    return None
 
 
 def gst_checks(
@@ -254,6 +296,7 @@ def run_checks(
     today: date,
     hsn_rate: Callable[[str | None], tuple[str, Decimal] | None] | None = None,
     page_text: str = "",
+    accept_consistent_unlisted: bool = False,
 ) -> list[dict[str, Any]]:
     checks: list[Check] = []
     add = checks.append
@@ -458,7 +501,18 @@ def run_checks(
         )
     )
     if not lines:
-        add(Check("lines", "Line items add up", "skip", "No line items read."))
+        # An invoice with no readable lines can't be matched to the PO, and approving it would post
+        # nothing against the PO's balance (so the same goods could be billed again).
+        add(
+            Check(
+                "lines",
+                "Line items add up",
+                "fail",
+                "No line items could be read, so nothing can be matched to the PO.",
+                "NO_LINE_ITEMS",
+                ["lines"],
+            )
+        )
     else:
         add(
             Check(
@@ -510,6 +564,26 @@ def run_checks(
                 )
     # Tax rows at more than one rate (5% and 18% rows): "rate x whole subtotal" doesn't apply.
     mixed_rows = len(_slabs(taxes)) > 1
+
+    def _unlisted_split() -> list[Decimal] | None:
+        return _split_by_rate(lines, taxes) if accept_consistent_unlisted else None
+
+    def _split_check(split: list[Decimal]) -> Check:
+        by_rate = "; ".join(
+            f"line{'s' if len(idx) > 1 else ''} {', '.join(map(str, idx))} at {_pct(r)}"
+            for r in sorted(set(split))
+            if (idx := [i for i, s in enumerate(split, 1) if s == r])
+        )
+        return Check(
+            "tax_amounts",
+            "Tax amounts are correct",
+            "pass",
+            f"Each rate's tax equals its rate × its lines ({by_rate}). The HSNs aren't all in the tax "
+            "master, so the rates themselves weren't checked against the goods.",
+            None,
+            ["taxes", "lines"],
+        )
+
     # Line by line, when the tax master knows every line's HSN: Indian invoices often mix rates
     # (5% on some lines, 18% on others), so "one rate x subtotal" isn't the right test for them.
     per_line: list[Decimal] = []
@@ -535,6 +609,8 @@ def run_checks(
                 ["taxes", "lines"],
             )
         )
+    elif taxes and mixed_rows and subtotal and (split := _unlisted_split()):
+        add(_split_check(split))
     elif taxes and mixed_rows and subtotal:
         add(
             Check(
@@ -552,7 +628,9 @@ def run_checks(
         one_rate = any(abs(effective - r) <= Decimal("0.05") for r in GST_SLABS)
         # Mixed rates pull the effective rate BELOW the highest rate printed; above it is an overcharge.
         overcharge = bool(_slabs(taxes)) and effective > max(_slabs(taxes)) + Decimal("0.05")
-        if one_rate or overcharge:
+        if not (one_rate or overcharge) and (split := _unlisted_split()):
+            add(_split_check(split))
+        elif one_rate or overcharge:
             add(
                 Check(
                     "tax_amounts",

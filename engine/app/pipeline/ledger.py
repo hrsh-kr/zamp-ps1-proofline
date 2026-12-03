@@ -367,7 +367,17 @@ def _evaluate(
     ]
     assignment = matching.assign(cost)
     rows, issues = [], []
+    charges: list[dict[str, Any]] = []  # freight-type lines that match no PO line (capped below)
     for ln, col in zip(lines, assignment, strict=True):
+        if (
+            col is None
+            and matching.is_charge_description(ln["description"])
+            and ln["amount"] is not None
+            and ln["amount"] > 0
+            and policy.matching.extra_charge_max_pct > 0
+        ):
+            charges.append(ln)
+            continue
         if col is None:
             rows.append(
                 {"invoice_line": ln["index"], "description": ln["description"], "matched": False}
@@ -449,7 +459,48 @@ def _evaluate(
                     "detail": f"{po.number} line {pl.line_no}: {received} received, {billed} already billed; this invoice bills {qty}.",
                 }
             )
-    return {"rows": rows, "issues": issues, "fits": not issues}
+    if charges:
+        goods = sum(
+            (
+                ln["amount"]
+                for ln, col in zip(lines, assignment, strict=True)
+                if col is not None and ln["amount"] is not None
+            ),
+            Decimal("0"),
+        )
+        extra = sum((ln["amount"] for ln in charges), Decimal("0"))
+        limit = policy.matching.extra_charge_max_pct
+        cap = goods * limit / 100
+        if extra > cap:
+            names = ", ".join(f"line {ln['index']} ('{ln['description']}')" for ln in charges)
+            share = f"{extra / goods * 100:.1f}% of the goods" if goods else "with no goods matched"
+            for ln in charges:
+                rows.append(
+                    {
+                        "invoice_line": ln["index"],
+                        "description": ln["description"],
+                        "matched": False,
+                    }
+                )
+            issues.append(
+                {
+                    "reason": "UNMATCHED_LINE",
+                    "detail": f"{names} charge ₹{extra:.2f} that isn't on {po.number}: {share}, over the {limit}% policy limit (₹{cap:.2f}).",
+                }
+            )
+    return {
+        "rows": rows,
+        "issues": issues,
+        "fits": not issues,
+        "charges": [
+            {
+                "invoice_line": ln["index"],
+                "description": ln["description"],
+                "amount": str(ln["amount"]),
+            }
+            for ln in charges
+        ],
+    }
 
 
 def rejected_before(
@@ -562,7 +613,8 @@ def match_po(
         ev = _evaluate(session, po, lines, policy, exclude)
         findings = sorted({i["reason"] for i in ev["issues"]})
         matched = sum(1 for r in ev["rows"] if r["matched"])
-        if lines and matched * 2 < len(lines):
+        goods_lines = len(lines) - len(ev["charges"])
+        if goods_lines and matched * 2 < goods_lines:
             findings.append("PO_LINES_MISMATCH")
         return {
             "status": "matched" if not findings else "issues",

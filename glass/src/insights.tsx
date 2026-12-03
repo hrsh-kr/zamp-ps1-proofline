@@ -2,6 +2,7 @@ import { Check as CheckIcon, Gauge, ShieldCheck, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { AuditBadge } from "./components/AuditBadge";
 import { EmptyState, Page, Section } from "./components/Page";
 import { OutcomeNote, Pill } from "./components/Pill";
 import { FilterChips, NoMatches, SearchBox, SortTh } from "./components/Table";
@@ -228,6 +229,7 @@ export function DashboardPage() {
 
   return (
     <Page eyebrow="Performance" title="Dashboard" subtitle="What the clerk did, what it protected, and what that's worth. Latest run per invoice.">
+      <AuditBadge />
       {x.invoices === 0 ? (
         <EmptyState icon={Gauge} title="No runs to measure yet" body="Metrics appear after the first invoices are processed." />
       ) : (

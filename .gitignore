@@ -23,10 +23,7 @@ dist/
 eval/out/screens/
 eval/data/fresh/
 
-# personal and third-party files kept beside the project, and local tool settings
-2022198_HarshKumar.pdf
-ASA Case Study*
-jd_from linkedin.txt
+# local tool settings
 .claude/
 
 # internal working notes

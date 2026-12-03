@@ -426,6 +426,7 @@ def st_validate(ctx: Ctx) -> dict[str, Any]:
         as_of,
         hsn_rate=lambda hsn: policy_mod.expected_gst_rate(pol, hsn, invoice_day),
         page_text=ctx.ground_text,
+        accept_consistent_unlisted=pol.tax_master.accept_consistent_unlisted,
     )
     ctx.facts["checks"] = checks
     failed = [c for c in checks if c["status"] == "fail"]

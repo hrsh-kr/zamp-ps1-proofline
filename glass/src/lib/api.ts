@@ -153,6 +153,7 @@ export interface Facts {
     basis?: string;
     detail?: string;
     rows?: MatchRow[];
+    charges?: { invoice_line: number; description: string; amount: string }[];
     issues?: { reason: string; detail: string }[];
     candidates?: { po: string; remaining_value: string }[];
     chosen_by_reviewer?: boolean;
@@ -270,10 +271,9 @@ export interface PolicyOut {
   version: number;
   yaml: string;
   policy: {
-    tolerances: { price_pct: string; price_abs_inr: string; header_pct: string };
-    matching: { three_way: boolean; allow_inferred_po: boolean };
-    duplicates: { window_days: number; possible_threshold: number; max_gap_days: number };
-    risk: { bank_details_changed: string };
+    tolerances: { price_pct: string; price_abs_inr: string };
+    matching: { three_way: boolean; allow_inferred_po: boolean; extra_charge_max_pct: string };
+    duplicates: { window_days: number; possible_threshold: number };
     approvals: { second_approver_over_inr: string };
     tax_master: { hsn_gst_rate: Record<string, string | { from_: string; rate: string }[]> };
   };

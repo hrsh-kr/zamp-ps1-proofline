@@ -46,7 +46,7 @@ The full talk track is in [03-demo-script.md](03-demo-script.md). This page is t
 
 ## After the interview
 
-- Rotate the shared login: `infra/deploy/rotate-password.sh` (the new password lands in `infra/deploy/.secrets`).
+- Rotate the shared login: `infra/deploy/rotate-password.sh` (the new password lands in `infra/deploy/.secrets`; it also replaces the session secret, so everyone signed in is signed out).
 - Optional, to stop AWS costs: stop the EC2 instance; the budgets alert at $15 (Bedrock + Textract) and $25.
 
 ## Where things live

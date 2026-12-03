@@ -171,7 +171,8 @@ def choose_po(run_id: str, body: ChoosePo, background: BackgroundTasks) -> RunCr
     if not reviewer or not reason:
         raise HTTPException(422, "Give your name and a reason.")
     with session_scope() as s:
-        old = s.get(Run, run_id)
+        # Locked for update: two clicks at once can't both pass the checks below.
+        old = s.scalar(select(Run).where(Run.id == run_id).with_for_update())
         if old is None:
             raise HTTPException(404, "Run not found")
         match = (old.facts or {}).get("match") or {}
@@ -219,7 +220,8 @@ def resolve(run_id: str, body: Resolve, background: BackgroundTasks) -> RunCreat
     if not reviewer or not reason:
         raise HTTPException(422, "Give your name and a reason.")
     with session_scope() as s:
-        old = s.get(Run, run_id)
+        # Locked for update: two clicks at once can't both pass the "already resolved" check.
+        old = s.scalar(select(Run).where(Run.id == run_id).with_for_update())
         if old is None:
             raise HTTPException(404, "Run not found")
         if old.status != "done" or old.outcome != "hold":

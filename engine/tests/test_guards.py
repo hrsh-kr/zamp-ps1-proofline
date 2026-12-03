@@ -570,3 +570,101 @@ def test_every_read_endpoint_answers(app_env):
         stream = client.get(f"/api/runs/{run.id}/events?after=0").text
         assert "event: stage" in stream and "event: end" in stream
         assert "event: error" in client.get("/api/runs/nope/events").text
+
+
+def test_invoice_with_no_readable_lines_holds_instead_of_posting_nothing(app_env, monkeypatch):
+    """Found by the never-approve sweep: with every line unreadable, the header, tax and PO all
+    checked out and the invoice was approved and posted, consuming none of the PO's balance."""
+    real = qwen.read_invoice
+
+    def no_lines(sha: str, pages: int, version: str | None = None) -> qwen.ReadResult:
+        r = real(sha, pages, version)
+        r.extraction.lines = []
+        return r
+
+    monkeypatch.setattr(qwen, "read_invoice", no_lines)
+    run = run_file("inv_clean_intra.pdf")
+    assert run.outcome == "hold" and "NO_LINE_ITEMS" in run.reasons
+    assert run.facts["posting"]["posted"] is False
+
+
+# --- freight-type lines that aren't on the PO ---------------------------------------------------
+
+
+def _po_lines_plus(extra: list[tuple[str, str]]):
+    """Invoice lines that match every line of PO-1042 (1 unit each), plus (description, amount) extras."""
+    from sqlalchemy import select
+
+    from app import policy as policy_mod
+    from app.master import POLine, PurchaseOrder
+
+    with db.session_scope() as s:
+        po = s.scalar(select(PurchaseOrder).where(PurchaseOrder.number == "PO-1042"))
+        pls = list(s.scalars(select(POLine).where(POLine.po_number == "PO-1042")))
+        lines = [
+            {
+                "index": i,
+                "description": pl.description,
+                "hsn": pl.hsn,
+                "qty": 1,
+                "unit_price": pl.unit_price,
+                "amount": pl.unit_price,
+            }
+            for i, pl in enumerate(pls, 1)
+        ]
+        for desc, amount in extra:
+            lines.append(
+                {
+                    "index": len(lines) + 1,
+                    "description": desc,
+                    "hsn": None,
+                    "qty": None,
+                    "unit_price": None,
+                    "amount": Decimal(amount),
+                }
+            )
+        _, pol, _ = policy_mod.active(s)
+        pol.matching.extra_charge_max_pct = Decimal(
+            "5"
+        )  # the option is off by default; on for these tests
+        goods = sum((pl.unit_price for pl in pls), Decimal("0"))
+        return ledger._evaluate(s, po, lines, pol, None), goods, pol
+
+
+def test_a_small_freight_line_is_accepted_and_a_large_one_is_not(app_env):
+    ev, goods, pol = _po_lines_plus([("Freight charges", "0.40")])
+    assert ev["fits"] and ev["charges"] and ev["charges"][0]["amount"] == "0.40"
+    assert goods * pol.matching.extra_charge_max_pct / 100 >= Decimal("0.40")  # inside the limit
+    big, _, _ = _po_lines_plus([("Freight charges", "5000.00")])
+    assert not big["fits"] and big["issues"][0]["reason"] == "UNMATCHED_LINE"
+    assert "policy limit" in big["issues"][0]["detail"]
+
+
+def test_only_freight_words_with_a_positive_amount_count_as_a_charge(app_env):
+    for desc, amount in (("Spare gearbox", "0.40"), ("Freight charges", "-0.40")):
+        ev, _, _ = _po_lines_plus([(desc, amount)])
+        assert not ev["fits"] and not ev["charges"], desc
+
+
+def test_freight_is_held_when_the_policy_limit_is_zero(app_env):
+    from sqlalchemy import select
+
+    from app import policy as policy_mod
+    from app.master import PurchaseOrder
+
+    _, _, pol = _po_lines_plus([("Freight charges", "0.40")])
+    pol.matching.extra_charge_max_pct = Decimal("0")
+    with db.session_scope() as s:
+        po = s.scalar(select(PurchaseOrder).where(PurchaseOrder.number == "PO-1042"))
+        lines = [
+            {
+                "index": 1,
+                "description": "Freight charges",
+                "hsn": None,
+                "qty": None,
+                "unit_price": None,
+                "amount": Decimal("10.00"),
+            }
+        ]
+        assert not ledger._evaluate(s, po, lines, pol, None)["fits"]
+    assert policy_mod  # imported for parity with the helper

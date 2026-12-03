@@ -220,6 +220,12 @@ RULES: dict[str, Rule] = {
         "Ask the vendor for a corrected tax invoice showing our GSTIN; without it we can't claim the GST credit.",
         "Vendor",
     ),
+    "NO_LINE_ITEMS": Rule(
+        "hold",
+        "Held: no line items could be read",
+        "Check the invoice's lines by hand, or ask the vendor for a clearer copy.",
+        "AP clerk",
+    ),
     "TOTAL_MISMATCH": Rule(
         "hold",
         "Held: the total doesn't add up",

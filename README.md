@@ -47,7 +47,8 @@ upload → intake → read (Qwen3-VL ‖ Textract) → classify → ground → a
   used as a third independent source: seller, buyer, number, date and total must match, and its signature
   must verify. Each check only adds holds; when it doesn't apply (no words, no QR, unknown HSN) it adds nothing.
   **Mixed GST rates** (5% and 18% lines on one invoice) are recomputed line by line from the tax master; when
-  the lines' HSNs aren't all known, the run holds as `TAX_NOT_VERIFIABLE` rather than calling it a mismatch.
+  the lines' HSNs aren't all known, the run holds as `TAX_NOT_VERIFIABLE` rather than calling it a mismatch. A built but **switched-off** policy option (`tax_master.accept_consistent_unlisted`) would instead pass the invoice when every rate's printed tax equals that rate times some set of its lines; it stays off because a vendor that swaps the rates between two lines still fits, so it could approve an overcharge.
+- **Freight and packing lines** that aren't on the PO hold as unmatched lines. A built but **switched-off** policy option (`matching.extra_charge_max_pct`, 0 today) would accept a freight, packing or delivery line up to that percent of the goods billed; it stays off until a freight invoice is in the demo set and tested live.
 - **Basic sanity before money moves.** Every quantity and the total must be positive (a negative "invoice" is
   a credit note in disguise), the invoice's currency must be its PO's (₹, Rs. and INR are the same; a "$" on
   the printed total counts even if the reader said INR), and the invoice must show our GSTIN. The document
@@ -120,7 +121,7 @@ python3 eval/live_run.py                  # all 22 invoices through the live sta
 python3 eval/mailbox_run.py --reset       # the simulated mailbox: 11 emails, 13 attachments vs expected
 python3 eval/multipage_run.py             # 4 multi-page cases
 python3 eval/external_indian_gst.py fetch && python3 eval/external_indian_gst.py run   # 56 external invoices
-make check                                # lint + types + 190 tests (offline, no AWS cost)
+make check                                # lint + types + 265 tests (offline, no AWS cost)
 ```
 
 `POST /api/admin/reset-demo` (the "Reset demo data" button on the PO ledger page) restores the
@@ -193,9 +194,9 @@ rate, and falling back to our own state when the buyer GSTIN was unreadable). Fi
 rate on a half row is read as half (a real double charge still fails on its amount and the total); rows at
 several rates take the mixed-rate path; an unreadable buyer GSTIN skips the supply-type check (the invoice
 still holds as not addressed to us); a "1E+1%" display bug. After a rerun with these rules: TAX_AMOUNT_MISMATCH
-5, TOTAL_MISMATCH 3, TAX_RATE_MISMATCH 3 (misaligned tax rows the rules can't repair), and **32 are held as
-`TAX_NOT_VERIFIABLE`**: mixed-rate invoices whose HSNs aren't in our tax master. For a real buyer that means
-extra holds until the tax master covers those HSNs, never an approval. Because this set was used to find and
+5, TOTAL_MISMATCH 3, TAX_RATE_MISMATCH 3 (misaligned tax rows the rules can't repair), and **32 were held as
+`TAX_NOT_VERIFIABLE`** (before the consistent-split rule described near the top; not re-run since, as it needs AWS): mixed-rate invoices whose HSNs aren't in our tax master. For a real buyer that means
+extra holds until the tax master covers those HSNs (or, with the consistent-split rule, a pass when the invoice's own tax rows fit its lines). Because this set was used to find and
 fix these problems, its after-numbers are no longer independent evidence, and it still doesn't test approval
 safety (none of its invoices could be approved).
 
@@ -230,7 +231,7 @@ See doc 02 §34. In short:
 - **Found in the 3 Dec audit, now fixed.** A strict review found three ways a bad invoice was approved: a
   negative quantity (which also freed PO balance for a second bill of the same goods), an invoice in another
   currency than its PO, and no buyer GSTIN on the page. All three now hold, as does the same goods re-billed
-  within a week against a different PO; each has a test (`engine/tests/test_guards.py`). The lesson: the demo
+  within a week against a different PO; each has a test (`engine/tests/test_guards.py`). A later sweep (`engine/tests/test_never_approve.py`, one fault at a time on an approved invoice) found a fourth: an invoice whose lines couldn't be read was approved and posted, using none of the PO's balance; it now holds as `NO_LINE_ITEMS`. The lesson: the demo
   set and the tests came from the same generator, so cases it never produced went untested.
 - **The mailbox is simulated** (a CSV, not IMAP; doc 02 §B1). The From address is unauthenticated: SPF/DKIM
   aren't checked, so the sender check catches sloppy impersonation, not a spoofed exact domain. A billing

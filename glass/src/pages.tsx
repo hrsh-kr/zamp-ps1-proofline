@@ -167,9 +167,10 @@ function PolicySummary({ p }: { p: PolicyOut["policy"] }) {
   const rules: [string, string][] = [
     ["Price", `A line's price may differ from the PO price by up to ${Number(p.tolerances.price_pct)}% or ₹${n(p.tolerances.price_abs_inr)}, whichever is lower, in either direction.`],
     ["Quantity", p.matching.three_way ? "Billed quantity can't exceed what was ordered or what was received (3-way match)." : "Billed quantity can't exceed what was ordered."],
+    ["Freight and packing", Number(p.matching.extra_charge_max_pct) > 0 ? `A freight, packing or delivery line that isn't on the PO is accepted up to ${Number(p.matching.extra_charge_max_pct)}% of the goods billed; more holds.` : "Any line that isn't on the PO holds, freight included."],
     ["No PO printed", p.matching.allow_inferred_po ? "Approved only when exactly one open PO fits every line; two or more fits ask which." : "Always held for a person to confirm the PO."],
     ["Duplicates", `Compared with this vendor's invoices from the last ${p.duplicates.window_days} days; a close match holds.`],
-    ["Bank details", `A bank account not verified in the vendor master: ${p.risk.bank_details_changed}. Changes are confirmed by phone, never from an invoice.`],
+    ["Bank details", "A bank account not verified in the vendor master always holds, and is never overridable in the app. Changes are confirmed by phone, never from an invoice."],
     ["Approval limit", `Above ₹${n(p.approvals.second_approver_over_inr)} a second approver signs off.`],
     ["GST rate by HSN", rates.join(" · ")],
   ];

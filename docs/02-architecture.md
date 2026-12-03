@@ -18,7 +18,7 @@
 >   the PO ledger with running balances, duplicate and bank screens, India GST rules, hash-chained audit log,
 >   daily AI spend cap, and fail-safe holds.
 > - Storage: Postgres for data, a Docker volume for files. One shared login on the app's own sign-in page (a signed session cookie; every API route needs it) behind CloudFront.
-> - Tests: 190 example-based tests (pytest) and 15 UI unit tests (Vitest), ruff, mypy strict and the TypeScript check, plus the eval scripts in
+> - Tests: 265 example-based tests (pytest) and 15 UI unit tests (Vitest), ruff, mypy strict and the TypeScript check, plus the eval scripts in
 >   `eval/`. A GitHub Actions workflow runs lint, types and tests on every push.
 >
 > **Designed, not built**
@@ -27,7 +27,7 @@
 > - Property-based (`hypothesis`) tests, a Z3 proof, Playwright UI tests, and a deploy gate that runs the full
 >   eval. `make prove` runs lint, types and unit tests only.
 > - Bundle splitting (a multi-invoice PDF is detected and held instead), auto-rotation, invoices in an email
->   body, targeted re-reads of disputed regions, unit-of-measure conversion and freight lines, one invoice across
+>   body, targeted re-reads of disputed regions, unit-of-measure conversion, one invoice across
 >   two POs, header-level matching of bundled lines, discount lines, tax-inclusive prices, auto-resume when goods
 >   arrive, threshold-splitting detection, ambiguous-vendor resolution, reverse charge / Bill of Supply / place
 >   of supply.
@@ -983,7 +983,7 @@ Where it's handled is what the build does on 3 Dec; anything designed but not bu
 | E32 | Rounding differences (₹0.50) | B5 rounding policy | Approve | Built |
 | E33 | Invoice before goods received (3-way) | B8 | Hold `AWAITING_GRN`, **auto-resumes when the GRN is posted** | Partly: holds `QTY_OVER_RECEIVED`; no auto-resume |
 | E34 | Partial delivery billed in full | B8 | Approve received qty only if policy allows partial; else hold | Partly: billing beyond the received quantity holds |
-| E35 | Unit-of-measure mismatch (box of 12 vs each); freight line not on PO | B8 + policy | UoM conversion table; freight within cap → approve, else hold | Designed |
+| E35 | Unit-of-measure mismatch (box of 12 vs each); freight line not on PO | B8 + policy | UoM conversion table; freight within cap → approve, else hold | Freight line: built but off (`matching.extra_charge_max_pct` is 0, so a freight line not on the PO holds; set a percent to accept it up to that share of the goods). UoM: Designed |
 | E36 | One invoice covering two POs | B8 | Lines assigned across both POs; each balance checked | Designed: one PO per invoice |
 | E37 | PO in a different currency from the invoice | B5 + B8 | Hold `CURRENCY_MISMATCH` | Built 3 Dec (`CURRENCY_MISMATCH`) |
 
@@ -1029,7 +1029,7 @@ Every block is checked at **three times**: when we build it, while it runs, and 
 | B13 Audit | Hash-chain tamper test (edit a row → verify fails) | Chain verified on demand | T14 |
 | B14 UI | Playwright end-to-end: upload → live stages → hold → resolve → resume | — | B6 review time, B11 user test |
 
-**Release gate (designed; built: CI runs lint, types and the 190 tests on every push, and the 22-case live eval is run by hand before a demo):** the deploy script runs `make prove` (lint, types, unit + property tests, full eval). It **refuses to deploy** if any hard KPI fails: wrong approvals > 0, determinism < 100%, idempotency < 100%, fail-safe < 100%, injection > 0.
+**Release gate (designed; built: CI runs lint, types and the 265 tests on every push, and the 22-case live eval is run by hand before a demo):** the deploy script runs `make prove` (lint, types, unit + property tests, full eval). It **refuses to deploy** if any hard KPI fails: wrong approvals > 0, determinism < 100%, idempotency < 100%, fail-safe < 100%, injection > 0.
 
 ---
 
@@ -1044,7 +1044,7 @@ a test, but the episode is the reason this list says *tested*, not *guaranteed*:
 - **Arithmetic is exact.** Decimal maths in code; the LLM never adds numbers.
 - **Same input → same decision** (cached reads, pure decision function).
 - **Never pays twice** (idempotency keys, ledger transactions).
-- **Never approves when:** bank details changed · any critical field isn't `TRUSTED` · any risk flag is open · vendor isn't approved · the cumulative PO balance would be exceeded · any stage errored. Checked by 190 example-based tests and the 22-case eval; property-based tests and a Z3 proof are designed, not built.
+- **Never approves when:** bank details changed · any critical field isn't `TRUSTED` · any risk flag is open · vendor isn't approved · the cumulative PO balance would be exceeded · any stage errored. Checked by 265 example-based tests and the 22-case eval; property-based tests and a Z3 proof are designed, not built.
 - **Fails safe:** every error path ends in hold.
 
 So the main way to pay something we shouldn't is **a wrong value marked `TRUSTED`**. That needs both readers to agree on the same wrong value, the value to be found on the page, and every validator to pass. Caveats: on scans, grounding and agreement both lean on Textract's OCR, so they aren't fully independent; and a wrong rule or wrong master data (a bad PO, a wrong vendor bank account on file) can also cause a bad approval. Those are covered by policy tests and master-data controls, not by the trust gate.

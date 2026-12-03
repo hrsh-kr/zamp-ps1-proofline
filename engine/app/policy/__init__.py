@@ -18,22 +18,19 @@ DEFAULT_YAML = (Path(__file__).parent / "default.yaml").read_text()
 class Tolerances(BaseModel):
     price_pct: Decimal = Field(ge=0)
     price_abs_inr: Decimal = Field(ge=0)
-    header_pct: Decimal = Field(ge=0)
 
 
 class Matching(BaseModel):
     three_way: bool = True
     allow_inferred_po: bool = True
+    # Freight, packing and similar lines that aren't on the PO are accepted up to this percent of the
+    # goods billed on the invoice. 0 holds every line that isn't on the PO.
+    extra_charge_max_pct: Decimal = Field(default=Decimal("0"), ge=0)
 
 
 class Duplicates(BaseModel):
     window_days: int = Field(ge=1)
     possible_threshold: float = Field(gt=0, le=1)
-    max_gap_days: int = Field(default=25, ge=0)
-
-
-class Risk(BaseModel):
-    bank_details_changed: str = "hold"
 
 
 class Approvals(BaseModel):
@@ -50,13 +47,16 @@ class TaxMaster(BaseModel):
     # GST rate (percent) the buyer's tax master expects for each HSN it buys: one rate, or rate
     # periods ("from" a date) when the rate changed. Not listed: not checked.
     hsn_gst_rate: dict[str, Decimal | list[RatePeriod]] = Field(default_factory=dict)
+    # An invoice at several GST rates whose HSNs aren't all listed: approve it when its own tax rows
+    # are consistent (each rate's tax = rate x some set of its lines), instead of holding it as
+    # TAX_NOT_VERIFIABLE. The rates are then unchecked, as for any unlisted HSN. False holds them.
+    accept_consistent_unlisted: bool = False
 
 
 class Policy(BaseModel):
     tolerances: Tolerances
     matching: Matching
     duplicates: Duplicates
-    risk: Risk
     approvals: Approvals
     tax_master: TaxMaster = Field(default_factory=TaxMaster)
 

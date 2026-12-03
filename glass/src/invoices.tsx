@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { EmptyState, Page, PrimaryButton, Section } from "./components/Page";
 import { OutcomeNote, Pill } from "./components/Pill";
+import { StartHere } from "./components/StartHere";
 import { FilterChips, NoMatches, SearchBox, SortTh } from "./components/Table";
 import { uploadInvoice, usePolling, type RunSummary } from "./lib/api";
 import { OUTCOME, money, reasonText, relativeTime, seconds, usd } from "./lib/format";
@@ -103,6 +104,8 @@ export function InvoicesPage() {
           </>
         }
       >
+        <StartHere />
+
         {error && (
           <div role="alert" className="mb-6 rounded-xl border border-rejected-edge bg-rejected px-4 py-3 text-sm text-rejected-ink">
             Upload failed: {error}
