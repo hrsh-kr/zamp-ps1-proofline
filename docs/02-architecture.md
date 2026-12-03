@@ -869,29 +869,31 @@ Part I says *how* the system is built. Part II answers four questions a reviewer
 
 ### 28.1 The case-study brief (every requirement, word for word where possible)
 
+Where it's handled is what the build does on 3 Dec; anything designed but not built says so.
+
 | # | Brief requirement | Where it's handled | Proof in demo / eval |
 |---|---|---|---|
-| R1 | "A process that actually runs… not a mockup" | Engine + n8n + deployed URL (§14, §20) | Live run on the public URL |
+| R1 | "A process that actually runs… not a mockup" | Engine with its in-process orchestrator, deployed behind CloudFront (§14, §20; n8n designed, not built) | Live run on the public URL |
 | R2 | Accepts real inputs ("a PDF") | B1 intake: upload, email, replay | Drop a PDF live |
-| R3 | Invoices "all by email" | n8n IMAP trigger (B1) | Email an invoice during the demo |
-| R4 | "Different vendors format them differently" | 6–8 layouts in eval; layout-agnostic readers (B3) | Scorecard by layout |
+| R3 | Invoices "all by email" | Simulated mailbox: a CSV of emails with attachments, each attachment checked in received order (real IMAP intake designed, not built) | "Import the demo mailbox" |
+| R4 | "Different vendors format them differently" | Layout-agnostic readers (B3); the three demo vendors share one template, and the external set's 24 synthetic-layout invoices bring four different layouts, handwritten included | Scorecard; `eval/out/external_indian_gst.txt` |
 | R5 | "Clean PDFs with machine-readable text" | Text-layer path (B2) | Digital bucket |
-| R6 | "Some are scanned images" | Vision readers + Textract + scan-quality signal (B2–B4) | Augraphy scan bucket |
-| R7 | "Line items itemised or bundled" | Lines call; bundled-line rules; unmatched-line policy (B3, B8) | Edge cases E14, E15 |
-| R8 | "Tax embedded or separated" | Tax-inclusive detection and recompute (B5) | E16 |
+| R6 | "Some are scanned images" | Vision reader + Textract OCR, values located in the OCR words (B2–B4); the demo scans are rendered with blur, skew and 72 dpi (no Augraphy) | `scan_*` cases on the Scorecard |
+| R7 | "Line items itemised or bundled" | Itemised lines are matched to PO lines (B8). A bundled or lump-sum line matches no PO line, so the invoice holds (bundled-line rules designed, not built) | Unmatched-line hold |
+| R8 | "Tax embedded or separated" | Separated tax is recomputed and checked line by line (B5). Tax-inclusive prices aren't detected: the arithmetic doesn't close and the invoice holds (recompute designed, not built) | `inv_math_error`, GST cases |
 | R9 | "PO references explicit or implied" | Explicit lookup + candidate inference with margin (B8) | E27, E28 |
 | R10 | Missing "invoice number, date, clear total" | Required-field validation → hold with specific question (B5, B10) | E10–E12 |
 | R11 | "Approved vendors" | Vendor status check (B6 §3b) | E21 |
 | R12 | "PO amounts" | Ledger-aware PO balance (B8) | E29 |
-| R13 | "Tolerance thresholds" | Policy YAML tolerances, per vendor/category (B9) | E31, live policy edit |
-| R14 | "Duplicate detection rules" | B7 exact + fuzzy + pHash | E36–E39 |
+| R13 | "Tolerance thresholds" | Company-wide tolerances in the versioned policy YAML (B9); per-vendor tolerances and editing in the app designed, not built | E31; Policy page |
+| R14 | "Duplicate detection rules" | B7: exact number + amount, then fuzzy (total, lines, number similarity, date, same goods on another PO); no image hash | E38–E39 |
 | R15 | "Vendor might split a single PO into multiple invoices" | Cumulative ledger check (B8) | ★ Signature edge case 1 |
 | R16 | "Amounts close but not exact" | Tolerances + rounding policy (B5, B9) | E31, E32 |
 | R17 | "Make a decision — and be able to explain it" | Decision + contrastive explanation + rule trace (B9) | Verdict card |
 | R18 | "Everything that happened in between visible" | Event stream, live run view, evidence viewer (B13, B14) | Click any field → page highlight |
 | R19 | "You decide what to extract, validate, rules, output" | Doc 01 §7–8 + this doc §5, §7, §11 | Assumptions page |
 | R20 | 2–4 non-trivial edge cases | 4 signature + ~40 catalogued (§29) | Demo script |
-| R21 | "Intuitive, well-designed interface" | Glass (B14) + user test (KPI B11) | Demo |
+| R21 | "Intuitive, well-designed interface" | Glass (B14): live run view, review queue, search, filters and sorting on every list, phone layout; no user test was run | Demo |
 | R22 | "Live run view (showing each stage as it executes)" | SSE stage timeline (B14) | Demo |
 | R23 | "Dashboard (history, status, outputs across runs)" | Runs list + dashboard + scorecard (B14) | Demo |
 | R24 | 5-minute demo video | Day 7 (§24) | Video link |

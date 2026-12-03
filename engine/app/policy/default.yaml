@@ -1,5 +1,5 @@
 # Proofline policy: the rules every decision follows. Each decision records this version.
-# Change values here (or, later, in the Policy screen); rerun to see which decisions change.
+# Values change here and are redeployed; rerun an invoice to see which decisions change.
 
 tolerances:
   # A line's price may differ from the PO price by the LOWER of these two.

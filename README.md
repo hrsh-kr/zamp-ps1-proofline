@@ -239,6 +239,10 @@ See doc 02 §34. In short:
   schedule (a real deployment syncs it from the ERP's tax setup). Demo e-invoice QRs are signed with a local TEST
   key; production verifies with the IRP's public key. Reverse charge, composition dealers ("Bill of Supply")
   and place-of-supply rules are designed, not built.
+- **Two invoice styles are held, not processed.** Prices that include tax (no separate tax lines) aren't
+  detected, so the tax arithmetic doesn't close and the invoice holds. A lump-sum line ("Services, October",
+  one amount) matches no PO line, so it holds as unmatched. Both are safe (never approved) and both are
+  designed (doc 02 §29, E14 and E16), not built.
 - **Bundles aren't split.** A PDF whose pages carry two different invoice numbers (from the page text, or
   Textract's per-page invoice id) holds; detection is best-effort, and a bundle with no readable numbers would
   go through the normal checks.

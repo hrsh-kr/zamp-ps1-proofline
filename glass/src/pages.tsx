@@ -273,7 +273,7 @@ export function LedgerPage() {
               <thead className="bg-subtle">
                 <tr className="border-b border-line">
                   {cols.map(([h, k, right]) => (
-                    <SortTh key={k} label={h} k={k} sort={sort} onSort={setSort} align={right ? "right" : "left"} />
+                    <SortTh key={k} label={h} k={k} sort={sort} onSort={setSort} align={right ? "right" : "left"} pad="px-3" />
                   ))}
                 </tr>
               </thead>
@@ -287,18 +287,18 @@ export function LedgerPage() {
                 )}
                 {shown.map((ln) => (
                   <tr key={`${ln.po}-${ln.line_no}`} className="border-b border-line last:border-0">
-                    <td className="px-4 py-2.5 font-mono text-[13px] text-ink">{!grouped || ln.first ? ln.po : ""}</td>
-                    <td className="px-4 py-2.5 text-muted">{!grouped || ln.first ? ln.vendor : ""}</td>
-                    <td className="max-w-[280px] truncate px-4 py-2.5 text-text" title={ln.description}>
+                    <td className="px-3 py-2.5 font-mono text-[13px] text-ink">{!grouped || ln.first ? ln.po : ""}</td>
+                    <td className="px-3 py-2.5 text-muted">{!grouped || ln.first ? ln.vendor : ""}</td>
+                    <td className="max-w-[280px] truncate px-3 py-2.5 text-text" title={ln.description}>
                       {ln.description}
                     </td>
-                    <td className="min-w-[200px] px-4 py-2.5">
+                    <td className="min-w-[150px] px-3 py-2.5">
                       <UsageBar ordered={ln.qty} received={ln.received} before={ln.billed} />
                     </td>
-                    <td className="num px-4 py-2.5 text-right">{ln.qty}</td>
-                    <td className="num px-4 py-2.5 text-right">{ln.received}</td>
-                    <td className={`num px-4 py-2.5 text-right ${ln.billed > 0 ? "font-medium text-ink" : "text-muted"}`}>{ln.billed}</td>
-                    <td className={`num px-4 py-2.5 text-right ${ln.qty - ln.billed === 0 ? "text-muted" : "text-ink"}`}>{ln.qty - ln.billed}</td>
+                    <td className="num px-3 py-2.5 text-right">{ln.qty}</td>
+                    <td className="num px-3 py-2.5 text-right">{ln.received}</td>
+                    <td className={`num px-3 py-2.5 text-right ${ln.billed > 0 ? "font-medium text-ink" : "text-muted"}`}>{ln.billed}</td>
+                    <td className={`num px-3 py-2.5 text-right ${ln.qty - ln.billed === 0 ? "text-muted" : "text-ink"}`}>{ln.qty - ln.billed}</td>
                   </tr>
                 ))}
               </tbody>

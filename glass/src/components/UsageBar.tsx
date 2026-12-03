@@ -33,7 +33,7 @@ export function UsageBar({
 
   return (
     <div className="flex items-center gap-2.5" title={label}>
-      <div className="relative h-2 min-w-[130px] flex-1" role="img" aria-label={label}>
+      <div className="relative h-2 min-w-[100px] flex-1" role="img" aria-label={label}>
         <div className="absolute inset-y-0 left-0 rounded-[3px] bg-sunken" style={{ width: `${pct(ordered)}%` }} />
         {segments.map((s, i) => (
           <div

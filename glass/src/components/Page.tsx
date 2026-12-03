@@ -83,9 +83,10 @@ export function PrimaryButton({
 /** Zamp-style hairline section: mono label on the left, content on the right. */
 export function Section({ label, children, wide = false }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
-    <section className={`grid gap-4 border-t border-line py-6 ${wide ? "" : "md:grid-cols-[180px_1fr]"}`}>
+    <section className={`grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-line py-6 ${wide ? "" : "md:grid-cols-[180px_minmax(0,1fr)]"}`}>
       <div className="eyebrow pt-0.5">{label}</div>
-      <div>{children}</div>
+      {/* minmax(0, 1fr) and min-w-0: a wide table scrolls inside its own box, never the whole page. */}
+      <div className="min-w-0">{children}</div>
     </section>
   );
 }

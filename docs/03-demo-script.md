@@ -59,12 +59,13 @@ For the 5-minute video, keep the main demo as is; add ~30 s of the Mailbox page 
 | 1:55–2:45 | `sig1_split_a`, `_b`, `_c` → PO ledger | "Split billing: each invoice looks fine on its own. 40 and 35 are approved, so 75 of 100 are billed. The third bills 30 more, **105 of 100**: held. A stateless checker can't see this." |
 | 2:45–3:15 | `sig4_rescan_duplicate.pdf` | "A paid invoice re-sent as a scan with a new number: **held as a possible duplicate**, side by side with the original." |
 | 3:15–3:35 | `sig2_two_pos.pdf` → choose PO-1090 | "No PO number and several open POs fit. It doesn't guess: '**Which PO is this for?**' The buyer answers right here, with a name and a reason; every check runs again and only then does it post. The answer is in the audit log and on the verdict." |
-| 3:35–4:05 | (talking over the PO ledger page) | "Three choices on purpose. Equal partial invoices on one PO hold, because they look like a resubmission. Scans are approved only when both readers agree. A bank change is always a call-back. It fails closed: errors, timeouts and disagreements hold, never approve." |
-| 4:05–4:35 | Scorecard | "On the server, all 22 demo invoices: 22 of 22 as expected, zero wrong approvals, 288 of 288 fields, a read typically takes 9 to 13 seconds and costs about 1.3 cents; in the all-fresh run the median was 13 and the slowest 31. It's a smoke test on invoices I made: zero in 22 still allows up to about 13%. I also ran 56 invoices from someone else's Indian GST dataset. On the 24 layout invoices, handwritten bill books and phone photos included, both readers got every total right. It also raised tax warnings on some correct invoices, which is in the README." |
-| 4:35–5:00 | Back to the `sig3` verdict card | "So the dangerous invoice, the perfect-looking one paying a new account, is the one it stops. Thanks." |
+| 3:35–3:50 | PO ledger (PO-1080 at 75 of 100: the held third invoice never posted) | "Three choices on purpose: scans are approved only when both readers agree, a bank change is always a call-back, and anything uncertain holds, never approves." |
+| 3:50–4:10 | **Dashboard** | "Across every run: how many were approved and held, why invoices hold, ranked so the biggest cause is the first thing to fix, and the recent runs. Each hold is one person's question, not a pile of exceptions." |
+| 4:10–4:40 | Scorecard | "All 22 demo invoices on the server: 22 of 22 as expected, zero wrong approvals, 288 of 288 fields, about 1.3 cents a read; the read time is on screen (13 seconds was the median in the all-fresh run). It's a smoke test on invoices I made: zero in 22 still allows up to about 13%. On 56 invoices from someone else's Indian GST dataset, both readers got every total right on the 24 layout invoices; it also raised tax warnings on some correct ones, which the README explains." |
+| 4:40–5:00 | Back to the `sig3` verdict card | "How it's built: a Python engine runs eleven stages, two AI readers only read, and plain rules in code decide, so every decision can be replayed and explained. The dangerous invoice, the perfect-looking one paying a new account, is the one it stops. Thanks." |
 
-Keep the video to four screens: Invoices, the run page, the PO ledger and the Scorecard. Mailbox, Review,
-Dashboard and Policy are for the live interview, when someone asks.
+Keep the video to five screens: Invoices, the run page, the PO ledger, the Dashboard (the brief asks for one)
+and the Scorecard. Mailbox, Review and Policy are for the live interview, when someone asks.
 
 ## Live interview order (happy path → 4 edge cases → depth)
 

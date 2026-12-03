@@ -40,6 +40,8 @@
 
 ## Known limits
 
+- Prices that include tax, and lump-sum lines with one amount for several items, are held for a person,
+  not processed: recomputing inclusive tax and matching bundled lines are designed, not built.
 - The demo invoices and their labels are self-made: 22/22 is a smoke test, not an accuracy claim
   (zero wrong approvals in 22 still allows up to about 13%). An external set of 56 invoices from another
   project's public Indian GST dataset is in `eval/out/external_indian_gst.txt`.

@@ -95,7 +95,7 @@ export function PoMatch({ facts, currency, choose }: { facts: Facts; currency: s
         ) : (
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {m.candidates?.map((c) => (
-              <div key={c.po} className="rounded-lg border border-line bg-page px-3 py-2">
+              <div key={c.po} className="rounded-lg border border-line bg-page px-2 py-2">
                 <div className="font-mono text-[13px] text-ink">{c.po}</div>
                 <div className="text-[13px] text-muted">{money(c.remaining_value, currency)} still open</div>
               </div>
@@ -117,7 +117,7 @@ export function PoMatch({ facts, currency, choose }: { facts: Facts; currency: s
           <thead className="bg-subtle">
             <tr>
               {["Line", "Use of the line", "Ordered", "Received", "Billed before", "This invoice", "Left after", "Price (PO → invoice)"].map((h, i) => (
-                <th key={h} className={`eyebrow px-3 py-2 font-normal whitespace-nowrap ${i > 1 ? "text-right" : "text-left"}`}>
+                <th key={h} className={`eyebrow px-2 py-2 align-bottom font-normal ${i > 1 ? "text-right" : "text-left"}`}>
                   {h}
                 </th>
               ))}
@@ -127,27 +127,27 @@ export function PoMatch({ facts, currency, choose }: { facts: Facts; currency: s
             {m.rows.map((r) =>
               r.matched ? (
                 <tr key={r.invoice_line} className="border-t border-line">
-                  <td className="max-w-[200px] truncate px-3 py-2 text-ink" title={r.po_description}>
+                  <td className="max-w-[200px] truncate px-2 py-2 text-ink" title={r.po_description}>
                     {r.po_line_no}. {r.po_description}
                   </td>
-                  <td className="min-w-[210px] px-3 py-2">
+                  <td className="min-w-[160px] px-2 py-2">
                     <UsageBar ordered={r.ordered ?? 0} received={r.received ?? 0} before={r.billed_by_others ?? 0} now={r.this_qty ?? 0} />
                   </td>
-                  <td className="num px-3 py-2 text-right">{r.ordered}</td>
-                  <td className="num px-3 py-2 text-right">{r.received}</td>
-                  <td className="num px-3 py-2 text-right">{r.billed_by_others}</td>
-                  <td className="num px-3 py-2 text-right font-medium text-ink">{r.this_qty}</td>
-                  <td className={`num px-3 py-2 text-right ${(r.remaining_after ?? 0) < 0 ? "font-medium text-rejected-ink" : ""}`}>
+                  <td className="num px-2 py-2 text-right">{r.ordered}</td>
+                  <td className="num px-2 py-2 text-right">{r.received}</td>
+                  <td className="num px-2 py-2 text-right">{r.billed_by_others}</td>
+                  <td className="num px-2 py-2 text-right font-medium text-ink">{r.this_qty}</td>
+                  <td className={`num px-2 py-2 text-right ${(r.remaining_after ?? 0) < 0 ? "font-medium text-rejected-ink" : ""}`}>
                     {r.remaining_after}
                   </td>
-                  <td className="num px-3 py-2 text-right whitespace-nowrap">
+                  <td className="num px-2 py-2 text-right whitespace-nowrap">
                     {money(r.po_price, currency)} <ArrowRight className="inline size-3 text-faint" aria-hidden />{" "}
                     <span className={Number(r.price_diff) !== 0 ? "text-held-ink" : ""}>{money(r.invoice_price, currency)}</span>
                   </td>
                 </tr>
               ) : (
                 <tr key={r.invoice_line} className="border-t border-line">
-                  <td colSpan={8} className="px-3 py-2 text-held-ink">
+                  <td colSpan={8} className="px-2 py-2 text-held-ink">
                     Invoice line {r.invoice_line} ({r.description}) matches no PO line
                   </td>
                 </tr>

@@ -214,7 +214,6 @@ export function DashboardPage() {
   const [minutes, setMinutes] = useState(12);
   const [review, setReview] = useState(2);
   const [hourly, setHourly] = useState(600);
-  const [manualCost, setManualCost] = useState(9.4);
   const [perMonth, setPerMonth] = useState(500);
 
   if (d.state === "loading") return <Page eyebrow="Performance" title="Dashboard"><EmptyState icon={Gauge} title="Loading…" body="Reading the latest runs." /></Page>;
@@ -248,7 +247,7 @@ export function DashboardPage() {
               hint={`${x.approved} approved · ${x.held} held of ${x.invoices}${card ? `; ${seededProblems} of the ${card.evaluated} demo invoices are seeded problems, held by design` : ""}`}
             />
             <Tile label="Seeded risky invoices held" value={money(x.money_held_for_risk_inr)} hint="Demo value: duplicates, over-billing, bank changes, bad maths. Not real savings." />
-            <Tile label="Median decision time" value={x.median_decision_seconds ? `${x.median_decision_seconds} s` : "—"} hint="Replays count their original read; industry 3–13 days" />
+            <Tile label="Median decision time" value={x.median_decision_seconds ? `${x.median_decision_seconds} s` : "—"} hint="Upload to decision; a replay counts its original read" />
           </div>
 
           <div className="mt-8">
@@ -264,10 +263,9 @@ export function DashboardPage() {
                   <Assumption label="Manual minutes per invoice" value={minutes} onChange={setMinutes} />
                   <Assumption label="Review minutes per hold" value={review} onChange={setReview} />
                   <Assumption label="Loaded cost per hour (₹)" value={hourly} onChange={setHourly} />
-                  <Assumption label="Industry cost per invoice ($)" value={manualCost} onChange={setManualCost} step={0.1} />
                   <Assumption label="Invoices per month (projection)" value={perMonth} onChange={setPerMonth} step={50} />
                   <p className="text-[12px] text-muted">
-                    Edit the assumptions; the numbers recompute. Industry cost: Ardent Partners 2025 average (secondary source). The
+                    Edit the assumptions; the numbers recompute. The
                     projection uses this demo set's touch rate ({Math.round(touchRate * 100)}%), which is seeded with problems on
                     purpose; real vendors' invoices will hold more often at first, mainly on tax lines.
                   </p>
@@ -275,7 +273,7 @@ export function DashboardPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <Tile label="Hours saved" value={saved.toFixed(1)} hint={`${manualHours.toFixed(1)} h manual vs ${actualHours.toFixed(1)} h on exceptions`} />
                   <Tile label="Labour saved" value={money(String(saved * hourly))} />
-                  <Tile label="AI cost / invoice" value={usd(aiCost)} hint={`vs ~$${manualCost.toFixed(2)} industry average`} status={aiCost < manualCost ? { tone: "good", text: "Below industry" } : { tone: "bad", text: "Above industry" }} />
+                  <Tile label="Reader cost / invoice" value={usd(aiCost)} hint="Model and OCR API calls only, at list prices; no labour or hosting" />
                   <Tile label="Human touches" value={`${touches}/${x.invoices}`} hint="Each with one specific question" />
                   <Tile
                     label={`At ${perMonth} invoices a month`}

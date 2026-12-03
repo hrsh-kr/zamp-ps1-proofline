@@ -134,7 +134,7 @@ function RunView({ run }: { run: RunDetail }) {
         )}
 
         {f.match && (
-          <Section label="PO & ledger">
+          <Section label="PO & ledger" wide>
             <PoMatch
               facts={f}
               currency={currency}
@@ -156,8 +156,10 @@ function RunView({ run }: { run: RunDetail }) {
         {f.fields && Object.keys(f.fields).length > 0 && (
           <Section label="Evidence" wide>
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-              <PageViewer run={run} focus={focus} />
-              <div className="space-y-8">
+              <div className="min-w-0">
+                <PageViewer run={run} focus={focus} />
+              </div>
+              <div className="min-w-0 space-y-8">
                 <Fields fields={f.fields} onFocus={setFocus} />
                 {f.lines && f.lines.length > 0 && <Lines lines={f.lines} currency={currency} onFocus={setFocus} />}
                 {f.taxes && f.taxes.length > 0 && <Taxes taxes={f.taxes} currency={currency} onFocus={setFocus} />}
@@ -626,7 +628,7 @@ function Checks({ checks }: { checks: Check[] }) {
   return (
     <ul className="divide-y divide-line rounded-xl border border-line">
       {checks.map((c) => (
-        <li key={c.id} className="grid grid-cols-[22px_220px_1fr] items-start gap-3 px-4 py-3">
+        <li key={c.id} className="grid grid-cols-[22px_minmax(0,1fr)] items-start gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[22px_220px_minmax(0,1fr)]">
           <span className="pt-0.5">
             {c.status === "pass" ? (
               <CheckIcon className="size-4 text-approved-ink" aria-label="passed" />
@@ -637,7 +639,7 @@ function Checks({ checks }: { checks: Check[] }) {
             )}
           </span>
           <span className={`text-[14px] ${c.status === "fail" ? "font-medium text-rejected-ink" : "text-ink"}`}>{c.label}</span>
-          <span className="text-[14px] text-muted">{c.detail}</span>
+          <span className="col-start-2 text-[14px] text-muted [overflow-wrap:anywhere] sm:col-start-auto">{c.detail}</span>
         </li>
       ))}
     </ul>
