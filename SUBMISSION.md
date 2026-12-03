@@ -3,8 +3,9 @@
 - **Live, runnable process:** https://d3ny6p7ry6rxiu.cloudfront.net
   (sign in on the site's own page with the login sent separately; every invoice, decision, upload and the
   live run stream need it. The page code and the downloadable demo sample invoices are public.)
-- **5-minute demo video:** _link to be added_
-- **Code and design:** https://github.com/hrsh-kr/zamp-ps1-proofline (private; access on request). Start with
+- **5-minute demo video:** [Google Drive](https://drive.google.com/drive/folders/1OTW4jKsbpqwvduF2UIUAem8V6z9nxfTF?usp=sharing)
+- **Other material:** [Google Drive](https://drive.google.com/drive/folders/1fL9n6LFL510PLIYo8-WgQHSLScUm-uqU?usp=drive_link)
+- **Code and design:** https://github.com/hrsh-kr/zamp-ps1-proofline (public). Start with
   [README.md](README.md), which links the problem definition and the architecture docs
 
 ## Before you start

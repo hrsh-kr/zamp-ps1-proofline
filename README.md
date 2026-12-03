@@ -1,15 +1,92 @@
 # Proofline
 
-Evidence-first invoice decisions for accounts payable. An AI clerk reads any vendor invoice
-(digital or scanned), checks it against the PO ledger, goods receipts, vendor master and payment
-history, and decides **approve / hold / reject**. Every number can be traced to the page, and
-every hold comes with one specific question for the right person.
+**An AI accounts-payable clerk that shows its work.** Give it a vendor invoice (a PDF, a scan or a phone
+photo) and it decides **approve, hold or reject**, then shows you why: every number traced to the page, and
+every hold turned into one clear question for the right person.
 
-Built for the Zamp AI Solutions Analyst case study (PS-1). Design docs:
-- [docs/01-problem-definition.md](docs/01-problem-definition.md): research, process map, KPIs
-- [docs/02-architecture.md](docs/02-architecture.md): architecture, edge cases, verification, limits
+Built for the Zamp AI Solutions Analyst case study, problem statement PS-1 (AP invoice processing).
 
-## How a decision is made
+| | |
+|---|---|
+| **Live demo** | https://d3ny6p7ry6rxiu.cloudfront.net (sign in with the login sent with the submission) |
+| **5-minute video** | [Google Drive](https://drive.google.com/drive/folders/1OTW4jKsbpqwvduF2UIUAem8V6z9nxfTF?usp=sharing) |
+| **Design docs** | [Problem definition](docs/01-problem-definition.md) · [Architecture](docs/02-architecture.md) · [Demo script](docs/03-demo-script.md) |
+
+## Why it exists
+
+Accounts-payable teams check every invoice by hand against purchase orders. The expensive mistakes rarely
+sit inside one invoice; they hide **across** invoices: a vendor quietly changing bank details, a big order
+billed in small pieces, a paid invoice sent again as a scan. Proofline treats each invoice as a **claim
+against the company's books** (vendor master, purchase orders, goods received, what's already been paid)
+instead of a document to read.
+
+## Try it in 2 minutes
+
+1. Open the live demo and sign in.
+2. On **Invoices**, click **Try a sample** and pick one:
+
+| Sample | What happens | Why it matters |
+|---|---|---|
+| `inv_clean_intra` | **Approved** and posted to the ledger | The happy path: every check passes, nobody touches it |
+| `sig3_bank_change` | **Held** for Treasury | A perfect invoice paying an account that isn't on file: the classic payment fraud |
+| `sig1_split_a` → `_b` → `_c` | Approved, approved, **held** | Each looks fine alone; together they bill 105 of 100 fans ordered |
+| `sig2_two_pos` | **Held**: "which PO?" | No PO number and two could fit. It asks instead of guessing, and you can answer on the page |
+| `sig4_rescan_duplicate` | **Held** as a possible duplicate | A paid invoice re-sent as a scan with a new number, shown beside the original |
+
+3. Then open **Review** (every hold, grouped by who must answer), **PO ledger**, **Dashboard** and **Scorecard**.
+
+Uploading **your own invoice** shows every stage running live (8–20 s). It will hold as "vendor not in the
+vendor master", which is correct: the demo company and its vendors are fictional. The site keeps state
+between visitors, so a sample someone already approved holds as a duplicate the second time.
+
+## How it works, in 30 seconds
+
+```
+invoice ─► two AI readers ─► trust gate ─► rules in code ─► one decision ─► ledger or a person
+           (Qwen3-VL and      (every value  (GST maths, vendor   (versioned    (approve posts once;
+            Textract, in       on the page;  and bank, duplicates, policy)      a hold goes to one
+            parallel)          both agree)   PO ledger)                         owner, one question)
+```
+
+- **Models read, code decides.** The AI only extracts values; plain, tested Python makes every decision,
+  so the same invoice and policy always give the same answer.
+- **Nothing is trusted until it's proven.** A value must be found on the page, and the two readers must agree.
+- **It remembers.** Every invoice is checked against what's already been billed and received on its PO.
+- **When in doubt, it holds.** Any error, timeout or disagreement ends in a hold, never an approval.
+- **Everything is on the record.** Each event is hash-chained, so a decision can't be quietly edited later.
+
+**Results on the 22 demo invoices:** 22 of 22 decided as expected, zero wrong approvals, 288 of 288 fields
+read correctly, about 1.3 cents per invoice. They're invoices I made, so treat this as a smoke test, not an
+accuracy claim (see [Honest limits](#honest-limits)).
+
+## Run it locally
+
+Needs Docker Desktop, plus AWS credentials in `~/.aws` for fresh reads (Bedrock and Textract).
+
+```bash
+cp .env.example .env
+make up          # → http://localhost:8090, demo data seeded, no sign-in locally
+make check       # lint, types and all tests, offline
+```
+
+More commands under [Run locally](#run-locally) below.
+
+## What's in the repo
+
+| Folder | What's there |
+|---|---|
+| `engine/` | The Python decision engine (FastAPI): the eleven stages, rules, policy, ledger, audit chain, tests |
+| `glass/` | The web app (React): live run view, review queue, ledger, dashboard, scorecard |
+| `eval/` | The 22 demo invoices with expected answers, the simulated mailbox, and the scripts that score them |
+| `infra/` | Deployment: AWS EC2 behind CloudFront, Caddy, Docker Compose |
+| `docs/` | Problem definition, architecture, demo script, review notes |
+
+---
+
+The rest of this page is the full detail: every rule, the demo set, assumptions, deployment, costs and
+honest limits.
+
+## How a decision is made, in detail
 
 ```
 upload → intake → read (Qwen3-VL ‖ Textract) → classify → ground → agree → validate
