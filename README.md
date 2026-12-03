@@ -10,7 +10,7 @@ Built for the Zamp AI Solutions Analyst case study, problem statement PS-1 (AP i
 |---|---|
 | **Live demo** | https://d3ny6p7ry6rxiu.cloudfront.net (sign in with the login sent with the submission) |
 | **5-minute video** | [Google Drive](https://drive.google.com/drive/folders/1OTW4jKsbpqwvduF2UIUAem8V6z9nxfTF?usp=sharing) |
-| **Design docs** | [Problem definition](docs/01-problem-definition.md) · [Architecture](docs/02-architecture.md) · [Demo script](docs/03-demo-script.md) |
+| **Design docs** | [Problem definition](docs/01-problem-definition.md) · [Architecture](docs/02-architecture.md) |
 
 ## Why it exists
 
@@ -79,7 +79,7 @@ More commands under [Run locally](#run-locally) below.
 | `glass/` | The web app (React): live run view, review queue, ledger, dashboard, scorecard |
 | `eval/` | The 22 demo invoices with expected answers, the simulated mailbox, and the scripts that score them |
 | `infra/` | Deployment: AWS EC2 behind CloudFront, Caddy, Docker Compose |
-| `docs/` | Problem definition, architecture, demo script, review notes |
+| `docs/` | Problem definition, architecture, review notes |
 
 ---
 
