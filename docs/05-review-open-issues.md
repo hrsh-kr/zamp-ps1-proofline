@@ -1,6 +1,6 @@
 # Review notes: what was fixed, and what is still open
 
-From a review of `main` at `f15ff0e` (3 Dec 2026), worked on branch `abhishek/review-fixes`.
+From a review of `main` at `f15ff0e` (3 Dec 2026), worked on a separate branch.
 Engine tests went from 190 to 265; ruff, mypy strict, the UI typecheck, Vitest and the build all pass.
 Not done on this branch: no AWS calls (so no live eval re-run), no deploy, and the UI changes were
 checked by typecheck and build only, not looked at in a browser.
