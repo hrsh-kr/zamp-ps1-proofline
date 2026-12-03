@@ -25,24 +25,19 @@ switched off on `main` (`accept_consistent_unlisted: false`, `extra_charge_max_p
 
 ## Still open
 
-**Before submitting**
-1. **Demo video link** is missing (`SUBMISSION.md`). The case study lists it as a required deliverable.
-2. **Access:** the repo is private and the site needs a login. Add the Zamp contact as a collaborator and send the login with the submission.
-
 **Results**
-3. **Re-run the external set** (`eval/external_indian_gst.py`) to see how many of the 32 mixed-rate holds now clear. It needs AWS, so it wasn't run. Treat the result as development evidence, not independent.
-4. **Add a freight invoice to the demo set and Scorecard** (the unit tests don't run a full invoice through the pipeline).
-5. **Scans lean on Textract for both grounding and agreement.** A non-AWS second OCR (Tesseract or PaddleOCR) for the "found on the page" check would make the two signals independent.
-6. **Held-out cases:** add ~10 cases written after the rules were frozen, shown as a separate Scorecard row.
-7. **Still held, not processed:** tax-inclusive prices, lump-sum lines, discount lines, unit-of-measure conversion, credit-note matching, bundle splitting.
+1. **Before switching the mixed-rate option on, re-run the external set** (`eval/external_indian_gst.py`) to see how many of the 32 mixed-rate holds would clear, and close the swapped-rates gap first. It needs AWS, so it wasn't run. Treat the result as development evidence, not independent.
+2. **Add a freight invoice to the demo set and Scorecard** (the unit tests don't run a full invoice through the pipeline).
+3. **Scans lean on Textract for both grounding and agreement.** A non-AWS second OCR (Tesseract or PaddleOCR) for the "found on the page" check would make the two signals independent.
+4. **Held-out cases:** add ~10 cases written after the rules were frozen, shown as a separate Scorecard row.
+5. **Still held, not processed:** tax-inclusive prices, lump-sum lines, discount lines, unit-of-measure conversion, credit-note matching, bundle splitting.
 
 **Security and audit**
-8. **Reviewer identity is free text** (one shared login). Per-user logins, and refusing a second approval from the same person as the first action, would make the audit trail believable.
-9. **The live-run stream polls Postgres every 0.3 s per viewer** (`api/runs.py`). Fine for a demo; push events in-process if it will be watched by many.
-10. `resolve` and `choose-po` lock the row but have no concurrency test (the in-memory SQLite test database can't show the race).
+6. **Reviewer identity is free text** (one shared login). Per-user logins, and refusing a second approval from the same person as the first action, would make the audit trail believable.
+7. **The live-run stream polls Postgres every 0.3 s per viewer** (`api/runs.py`). Fine for a demo; push events in-process if it will be watched by many.
+8. `resolve` and `choose-po` lock the row but have no concurrency test (the in-memory SQLite test database can't show the race).
 
 **UI and docs**
-11. Look at the new Start-here card and audit badge on the live site, and check phone width (390 px) after the earlier `OutcomeNote` change.
-12. "A rerun shows which decisions changed" (doc 02, principle P8) isn't built: the Policy page is read-only. Build a compare view or drop the claim.
-13. `docs/02-architecture.md` is 1,150+ lines and still opens with the n8n / GPU design. Label the diagram "designed, not built" and keep README "Honest limits" as the single list of gaps.
-14. CI doesn't build the Docker images or replay the 22 invoices from stored reader output. Either would catch a rule change that silently flips a decision.
+9. "A rerun shows which decisions changed" (doc 02, principle P8) isn't built: the Policy page is read-only. Build a compare view or drop the claim.
+10. `docs/02-architecture.md` is 1,150+ lines and still opens with the n8n / GPU design. Label the diagram "designed, not built" and keep README "Honest limits" as the single list of gaps.
+11. CI doesn't build the Docker images or replay the 22 invoices from stored reader output. Either would catch a rule change that silently flips a decision.
