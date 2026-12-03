@@ -7,6 +7,19 @@
 - **Code and design:** https://github.com/hrsh-kr/zamp-ps1-proofline (private; access on request). Start with
   [README.md](README.md), which links the problem definition and the architecture docs
 
+## Before you start
+
+- **To watch every stage run live, upload a file of your own** (or any invoice PDF or photo). A fresh read
+  takes about 8–20 seconds and the run page shows each stage as it finishes. The built-in samples were read
+  before, so they replay from the saved read in under a second (labelled "Replay").
+- **An invoice from outside the demo will hold, and that's correct.** The demo company is fictional
+  (Northline Components); a real invoice comes from a vendor that isn't in its vendor master and is billed
+  to someone else, so it holds with "vendor not in the vendor master" and a question for procurement.
+  Approvals need the demo vendors and POs: use **Try a sample**.
+- **The split-billing case depends on order.** Run `sig1_split_a`, then `sig1_split_b`, then `sig1_split_c`.
+  The site keeps state between visitors, so a sample that someone already approved holds as a duplicate the
+  second time.
+
 ## What to try
 
 1. **Upload any invoice** (PDF, JPG or PNG, up to 10 MB) on the Invoices page and watch the run page:
@@ -24,8 +37,6 @@
    11 emails, 13 attachments: several senders per vendor, a lookalike
    domain, a vendor's mailbox sending another vendor's invoice, two invoices in one PDF.
 
-The site keeps its state between visitors: an invoice that was already approved holds as a duplicate if
-it's uploaded again. That's the duplicate check working.
 
 ## Known limits
 
